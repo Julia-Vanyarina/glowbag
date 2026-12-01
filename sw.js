@@ -1,9 +1,10 @@
-// Офлайн-работа и обновления. При каждом обновлении приложения меняйте VERSION.
-const VERSION = 'glowbag-2.16.0';
+// Офлайн-работа и обновления. Номер версии берётся из version.js — здесь ничего менять не нужно.
+importScripts('./version.js');
+const VERSION = 'glowbag-' + (new URL(location).searchParams.get('v') || self.GLOWBAG_VERSION);
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/data.js', './js/db.js', './js/analysis.js', './js/art.js', './js/inci.js', './js/ics.js',
-  './icons/icon-180.png', './fonts/lora-italic.woff', './fonts/montserrat.woff', './icons/icon-192.png', './icons/icon-512.png',
+  './version.js', './icons/icon-180.png', './fonts/lora-italic.woff', './fonts/montserrat.woff', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
 self.addEventListener('install', e => {
@@ -33,6 +34,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return;
   // номер версии на сайте — всегда из сети, без кеша
-  if (url.pathname.endsWith('/version.json')) { e.respondWith(fetch(e.request.url, { cache: 'no-store' })); return; }
+  // проверка обновлений: номер версии на сайте — всегда из сети
+  if (url.pathname.endsWith('/version.json') || (url.pathname.endsWith('/version.js') && url.search)) { e.respondWith(fetch(e.request.url, { cache: 'no-store' })); return; }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }))));
 });

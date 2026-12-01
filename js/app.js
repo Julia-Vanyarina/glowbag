@@ -73,15 +73,15 @@ function actualMode(d) {
   const m = state.eveMode?.[d];
   if (m) return m;
   const l = state.log[d] || {};
-  if ((l.eveA || []).length) return 'A';
-  if ((l.eveB || []).length) return 'B';
+  if ((l.eveA || []).length || (l.mini || []).includes('active')) return 'A';
+  if ((l.eveB || []).length || (l.mini || []).length) return 'B';
   return null;
 }
 function plannedMode(d, depth = 0) {
   const pr = state.profile, start = pr.activeStart, ramp = Number(pr.rampDays) || 0;
   if (!start) return 'A';
   if (d < start) return 'B';
-  if (daysBetween(start, d) >= ramp) return 'A';
+  if (daysBetween(start, d) >= ramp) return isSpicDay(d) ? 'B' : 'A';
   if (d === start || depth > 40) return 'A';
   const prev = addDays(d, -1);
   const pm = actualMode(prev) || plannedMode(prev, depth + 1);
@@ -157,6 +157,7 @@ function devicePlan(d = today(), o = {}) {
   if (mv) return mv.length
     ? { st: 'on', modes: mv, phase, moved: true }
     : { st: 'off', modes: [], why: 'процедура перенесена на другой день', moved: true };
+  if (isSkip(d)) return { st: 'off', modes: [], why: 'пауза — день без ухода' };
   if (!isHome(d)) return { st: 'off', modes: [], why: 'день в офисе' };
   const w = new Date(d + 'T12:00').getDay();
   const modes = (phase === 'intro' ? WEEK_INTRO : WEEK_MAIN)[w];
@@ -273,6 +274,7 @@ function setDeviceDay(d, modes) {
 }
 function moveDevice(from, to) {
   if (from === to) return;
+  if (isSpicDay(to)) { toast('В этот вечер спикулы — аппарат в этот день не ставим'); return; }
   const a = devicePlan(from, { preview: true }).modes, b = devicePlan(to, { preview: true }).modes;
   if (!a.length) return;
   setDeviceDay(from, b); setDeviceDay(to, a);
@@ -305,7 +307,10 @@ function planHTML() {
       const devChip = pl.st === 'on'
         ? `<button class="pl-chip dev ${devDone ? 'done' : ''} ${pl.moved ? 'moved' : ''}" ${past ? '' : `data-pdrag="dev"`} data-d="${d}" data-act="pl-dev" data-v="${d}">${ICONS.device}<span>${modesTxt(pl.modes)}</span>${devDone ? ICONS.check : ''}</button>`
         : `<span class="pl-empty ${home ? 'home' : ''}">${home ? 'без аппарата' : 'офис'}</span>`;
-      const eveChip = `<button class="pl-chip eve ${e.mode} ${e.manual ? 'moved' : ''}" data-pdrag="eve" data-d="${d}" data-act="pl-eve" data-v="${d}">${e.mode === 'A' ? ICONS.moon : ICONS.leaf}<span>${e.mode === 'A' ? esc(name) : 'отдых'}</span></button>`;
+      const sp = isSpicDay(d);
+      const eveChip = sp
+        ? `<button class="pl-chip eve spic ${spic().moves?.[d] ? 'moved' : ''}" data-pdrag="spic" data-d="${d}" data-act="pl-spic" data-v="${d}">${ICONS.spark}<span>спикулы</span></button>`
+        : `<button class="pl-chip eve ${e.mode} ${e.manual ? 'moved' : ''}" data-pdrag="eve" data-d="${d}" data-act="pl-eve" data-v="${d}">${e.mode === 'A' ? ICONS.moon : ICONS.leaf}<span>${e.mode === 'A' ? esc(name) : 'отдых'}</span></button>`;
       return `<div class="pl-day ${d === t ? 'is-today' : ''} ${past ? 'past' : ''} ${home ? '' : 'office'}" data-pday="${d}">
         <button class="pl-date ${wdMoved ? 'moved' : ''}" data-act="pl-wd" data-v="${d}" aria-label="${home ? 'дома — сделать офисным' : 'офис — сделать домашним'}"><b>${DOW[w]}</b><span>${dt.getDate()} ${MONTHS_GEN[dt.getMonth()]}</span><i class="pl-where ${home ? 'home' : ''}">${home ? 'дома' : 'офис'}</i>${d === t ? '<em>сегодня</em>' : ''}</button>
         <div class="pl-chips">${devChip}${eveChip}</div>
@@ -371,12 +376,190 @@ function pOnUp(e) {
   const row = $('.pl-day.hot'); $$('.pl-day.hot').forEach(x => x.classList.remove('hot'));
   if (!row) return;
   const to = row.dataset.pday;
-  if (d.kind === 'dev') moveDevice(d.from, to); else moveEve(d.from, to);
+  if (d.kind === 'dev') moveDevice(d.from, to); else if (d.kind === 'spic') moveSpic(d.from, to); else moveEve(d.from, to);
 }
 document.addEventListener('pointerdown', pOnDown);
 window.addEventListener('pointermove', pOnMove, { passive: false });
 window.addEventListener('pointerup', pOnUp);
 window.addEventListener('pointercancel', pOnUp);
+
+// ═════════ МИНИМУМ: ленивый вечер в 3 шага ═════════
+function miniSteps(d = today()) {
+  const e = eveFor(d), name = state.profile.activeName || 'актив';
+  return [['wash', 'Умыться', 'хотя бы водой; лучше умывалкой — хотя бы Т-зону'],
+    ...(e.mode === 'A' ? [['active', `${name} тонким слоем`, 'на лоб и где нужно']] : []),
+    ['cream', 'Крем', '147 на щёки, лоб — по желанию']];
+}
+function openMini(d = today()) {
+  const done = state.log[d]?.mini || [], steps = miniSteps(d);
+  openSheet(`<div class="kicker">минимум · ${eveFor(d).mode === 'A' ? 'вечер с ' + esc(state.profile.activeName || 'активом') + 'ом' : 'вечер отдыха'}</div>
+    <h2 class="pd-name" style="margin:4px 0 6px">Ленивый вечер</h2>
+    <p class="muted" style="margin-bottom:12px">${steps.length} шага — и день засчитан, курс не прерывается.</p>
+    ${steps.map(([id, t, sub]) => `<button class="day-step mini-step ${done.includes(id) ? 'on' : ''}" data-act="mini" data-v="${id}"><span class="box">${ICONS.check}</span><span>${esc(t)}<small>${esc(sub)}</small></span></button>`).join('')}
+    <button class="btn" style="width:100%;margin-top:14px" data-act="close">Готово</button>`);
+}
+function tickMini(id, d = today()) {
+  state.log[d] ||= {};
+  const arr = state.log[d].mini ||= [];
+  const k = arr.indexOf(id); if (k >= 0) arr.splice(k, 1); else arr.push(id);
+  save(); render(); openMini(d);
+  if (miniSteps(d).every(([x]) => arr.includes(x))) toast('Минимум сделан — день засчитан ✦');
+}
+
+// ═════════ КУРС АКТИВА ═════════
+const COURSE_WEEKS = 12;
+function courseInfo() {
+  const pr = state.profile, start = pr.activeStart; if (!start) return null;
+  const t = today(), days = daysBetween(start, t), ramp = Number(pr.rampDays) || 0;
+  const week = Math.min(COURSE_WEEKS, Math.floor(days / 7) + 1);
+  let done = 0, planned = 0;
+  for (let d = start; d <= t; d = addDays(d, 1)) {
+    if (d < t || dayInfo(d).active) { if (plannedMode(d) === 'A' && !isSkip(d) && !isSpicDay(d)) planned++; }
+    if (dayInfo(d).active) done++;
+  }
+  return { start, days, week, done, planned: Math.max(planned, done), daily: addDays(start, ramp), eval: addDays(start, 70), end: addDays(start, COURSE_WEEKS * 7), name: pr.activeName || 'актив' };
+}
+function courseLine() {
+  const c = courseInfo(); if (!c || c.days < 0) return '';
+  const pct = Math.min(100, Math.round(c.days / (COURSE_WEEKS * 7) * 100));
+  return `<button class="course-line" data-act="tab" data-v="progress"><span><b>${esc(c.name)} · неделя ${c.week} из ${COURSE_WEEKS}</b><small>${c.done} из ${c.planned} вечеров · оценка ${fmtDate(c.eval)}</small></span><i class="cl-bar"><i style="width:${pct}%"></i></i></button>`;
+}
+
+// ═════════ ФОТОДНЕВНИК ═════════
+function compressPhoto(file, max = 900) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.74));
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+async function addDiaryPhoto(file) {
+  try {
+    const img = await compressPhoto(file);
+    state.photos ||= [];
+    state.photos.push({ id: uid(), d: today(), img });
+    state.photos.sort((a, b) => a.d.localeCompare(b.d));
+    save(); render(); toast('Фото в дневнике ✦');
+  } catch { toast('Не получилось открыть фото'); }
+}
+const lastPhoto = () => (state.photos || []).at(-1) || null;
+function compareHTML() {
+  const ph = state.photos || []; if (ph.length < 2) return '';
+  const a = ph.find(x => x.id === ui.cmpA) || ph[0], b = ph.find(x => x.id === ui.cmpB) || ph.at(-1);
+  const opt = sel => ph.map(x => `<option value="${x.id}" ${x.id === sel.id ? 'selected' : ''}>${fmtDate(x.d)}</option>`).join('');
+  return `<div class="cmp">
+    <div class="cmp-view" style="--pos:${ui.cmpPos ?? 50}%"><img src="${b.img}" alt=""><div class="cmp-top"><img src="${a.img}" alt=""></div><i class="cmp-line"></i>
+      <span class="cmp-tag l">${fmtDate(a.d)}</span><span class="cmp-tag r">${fmtDate(b.d)}</span></div>
+    <input class="cmp-range" type="range" min="0" max="100" value="${ui.cmpPos ?? 50}" data-cmp="pos" aria-label="Сравнение">
+    <div class="row" style="gap:8px"><label class="field" style="flex:1"><span>было</span><select class="input" data-cmp="a">${opt(a)}</select></label>
+      <label class="field" style="flex:1"><span>стало</span><select class="input" data-cmp="b">${opt(b)}</select></label></div>
+  </div>`;
+}
+function screenProgress() {
+  const c = courseInfo(), ph = state.photos || [], lp = lastPhoto();
+  const span = c ? COURSE_WEEKS * 7 : 1, at = d => Math.max(0, Math.min(100, daysBetween(c.start, d) / span * 100));
+  return `<section class="screen progress ${enterCls()}">
+    <h1 class="h1">прогресс</h1>
+    ${c ? `<div class="tcard prog-card"><div class="in">
+      <div class="kicker">курс · ${esc(c.name)}</div>
+      <div class="prog-big"><b>неделя ${c.week}</b><span>из ${COURSE_WEEKS}</span></div>
+      <div class="prog-track"><i class="fill" style="width:${at(today())}%"></i>
+        ${[c.start, c.daily, c.eval, c.end].map(d => `<span class="mk ${d <= today() ? 'past' : ''}" style="left:${at(d)}%"></span>`).join('')}</div>
+      <ol class="prog-steps">${[[c.start, 'старт курса'], [c.daily, 'каждый вечер'], [c.eval, 'первая честная оценка'], [c.end, '12 недель — итог или дерматолог']].map(([d, t]) => `<li class="${d <= today() ? 'past' : ''}"><b>${fmtDate(d)}</b><span>${t}</span></li>`).join('')}</ol>
+      <p class="muted" style="margin-top:12px">${c.done} вечеров с ${esc(c.name)}ом из ${c.planned} по плану${c.planned ? ` · ${Math.round(c.done / c.planned * 100)}%` : ''}. Закрытые комедоны уходят медленно: первые изменения обычно видны через 6–8 недель, честная оценка — ${fmtDate(c.eval)}.</p>
+      <div class="info" style="margin-top:10px"><b>Если к ${fmtDate(c.end)} бугорки на лбу не уменьшились</b><p>Запишись к дерматологу: под закрытыми комедонами иногда прячутся милиумы или грибковый фолликулит, их лечат иначе.</p></div>
+    </div></div>` : '<p class="muted">Укажи актив и дату старта в профиле — и здесь появится курс.</p>'}
+
+    <div class="section"><h2 class="h2">фотодневник</h2>${chromeStar(28)}</div>
+    <p class="muted" style="margin-bottom:10px">Раз в неделю, при одном и том же свете, без макияжа, лоб крупно. Фото хранятся только на телефоне и попадают в копию данных.</p>
+    <label class="btn photo-add">${ICONS.camera || ICONS.plus || '+'} добавить фото${lp ? ` · последнее ${fmtDate(lp.d)}` : ''}<input type="file" accept="image/*" capture="user" data-photo-diary hidden></label>
+    ${compareHTML()}
+    ${ph.length ? `<div class="ph-grid">${[...ph].reverse().map(x => `<button class="ph" data-act="ph-open" data-v="${x.id}"><img src="${x.img}" alt=""><span>${fmtDate(x.d)}</span></button>`).join('')}</div>` : '<p class="muted">Пока пусто — сделай первое фото, это точка «было».</p>'}
+  </section>`;
+}
+function openDiaryPhoto(id) {
+  const x = (state.photos || []).find(p => p.id === id); if (!x) return;
+  openSheet(`<div class="kicker">фотодневник</div><h2 class="pd-name" style="margin:4px 0 10px">${fmtDate(x.d)}</h2>
+    <img src="${x.img}" alt="" style="width:100%;border-radius:16px;display:block">
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn outline small" data-act="ph-del" data-v="${x.id}">удалить</button><button class="btn" style="flex:1" data-act="close">Закрыть</button></div>`);
+}
+
+// ═════════ СПИКУЛЫ ═════════
+const SPIC_DEFAULTS = { from: '2026-12-20', dow: 3, moves: {} };
+const spic = () => (state.spic ||= { ...SPIC_DEFAULTS, moves: {} });
+function isSpicDay(d) {
+  const S = spic(); if (!S.from || d < S.from || isSkip(d)) return false;
+  if (S.moves && d in S.moves) return !!S.moves[d];
+  return new Date(d + 'T12:00').getDay() === S.dow;
+}
+function moveSpic(from, to) {
+  if (from === to) return;
+  if (devicePlan(to, { preview: true }).st === 'on') { toast('В этот день аппарат — спикулы с ним не совмещаем'); return; }
+  if (to < spic().from) { toast(`Спикулы возвращаются с ${fmtDate(spic().from)}`); return; }
+  const S = spic(); S.moves ||= {};
+  S.moves[from] = false; S.moves[to] = true;
+  save(); render(); toast(`Спикулы → ${DOW[new Date(to + 'T12:00').getDay()]}, ${fmtDate(to)} · план обновлён`);
+}
+
+// ═════════ РАСХОД СРЕДСТВ ═════════
+const DOSE_ML = { cleanser: 1, toner: 1, mist: 0.4, serum: 0.3, treatment: 0.25, cream: 0.4, eye: 0.08, spf: 1, mask: 3, exfoliant: 0.5, stick: 0.1, lip: 0.05 };
+const VOL_DEF = { cleanser: 120, toner: 150, mist: 100, serum: 30, treatment: 30, cream: 50, eye: 20, spf: 50, mask: 75, exfoliant: 50, stick: 10, lip: 10 };
+function stepProductMap() {
+  const m = {};
+  for (const set of [state.routines, state.altRoutines || {}]) for (const k of Object.keys(set)) (set[k] || []).forEach(st => { if (st.product) m[st.id] = st.product; });
+  return m;
+}
+function usageOf(p, map = stepProductMap()) {
+  if (p.cat !== 'face' || p.type === 'device' || !['use', 'low'].includes(p.status)) return null;
+  const since = p.opened || '';
+  let n = 0;
+  for (const [d, l] of Object.entries(state.log)) {
+    if (since && d < since) continue;
+    for (const ids of Object.values(l)) (ids || []).forEach(id => { if (map[id] === p.id) n++; });
+  }
+  const ml = parseFloat(String(p.volume || '').replace(',', '.')) || VOL_DEF[p.type] || 50;
+  const cap = Number(p.uses) || Math.max(10, Math.round(ml / (DOSE_ML[p.type] || 0.5)));
+  return { n, cap, pct: Math.min(100, Math.round(n / cap * 100)), est: !p.uses };
+}
+
+// ═════════ НАПОМИНАНИЯ НА ГЛАВНОЙ ═════════
+function homeNotes() {
+  const t = today(), out = [], D = dev();
+  const dis = k => state.dismissed?.[k];
+  // смена рутины Medicube
+  if (D.arrived && t >= addDays(D.mainFrom, -3) && t <= addDays(D.mainFrom, 1))
+    out.push({ k: 'medicube-' + D.mainFrom, ico: ICONS.device, title: `${fmtDate(D.mainFrom)} — переключи рутину в Medicube`, text: 'Custom Care → My Personal Routine: вт Booster + MC · чт Derma Shot + MC · сб Air Shot · вс Mask.' });
+  // спикулы сегодня
+  if (isSpicDay(t)) out.push({ k: 'spic-' + t, ico: ICONS.spark, title: 'Сегодня вечером спикулы', text: `Вместо ${state.profile.activeName || 'актива'}а. Аппарат сегодня не делаем, утром — мягкий уход и SPF.` });
+  else if (t < spic().from && daysBetween(t, spic().from) <= 2) out.push({ k: 'spic-soon', ico: ICONS.spark, title: `${fmtDate(spic().from)} возвращаются спикулы`, text: 'Раз в неделю, вечером вместо Азелика. День можно перетащить во вкладке «план».' });
+  // сроки годности
+  for (const p of state.products.filter(live)) {
+    const e = expiryOf(p, t); if (!e || e.left > 30) continue;
+    out.push({ k: 'exp-' + p.id + '-' + e.until, ico: ICONS.clock || ICONS.spark, title: e.left < 0 ? `${p.name}: срок вышел` : `${p.name}: годен до ${fmtDate(e.until)}`, text: e.left < 0 ? 'Лучше заменить — особенно если наносишь под аппарат.' : `Осталось ${e.left} ${plural(e.left, 'день', 'дня', 'дней')}.`, id: p.id });
+  }
+  // заканчивается
+  const map = stepProductMap();
+  for (const p of state.products) {
+    const u = usageOf(p, map); if (!u || p.status === 'low' || u.pct < 85) continue;
+    out.push({ k: 'low-' + p.id + '-' + (p.opened || ''), ico: ICONS.bag, title: `Похоже, заканчивается ${p.name}`, text: `Использовано примерно ${u.n} раз из ~${u.cap}.`, act: 'mark-low', id: p.id, btn: 'в покупки' });
+  }
+  // фото
+  const lp = lastPhoto();
+  if (courseInfo() && (!lp || daysBetween(lp.d, t) >= 7)) out.push({ k: 'photo-' + t, ico: ICONS.camera || ICONS.spark, title: lp ? 'Пора новое фото для дневника' : 'Сделай первое фото лба', text: lp ? `Прошлое — ${fmtDate(lp.d)}.` : 'Точка «было» — чтобы через пару месяцев увидеть разницу.', act: 'tab', v: 'progress', btn: 'открыть' });
+  return out.filter(n => !dis(n.k));
+}
+function notesHTML() {
+  const ns = homeNotes(); if (!ns.length) return '';
+  return `<div class="hn-list">${ns.map(n => `<div class="hn-card"><div class="ico">${n.ico || ''}</div>
+    <div class="nt"><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div>
+    <div class="nb">${n.act ? `<button class="btn small" data-act="${n.act}" ${n.id ? `data-id="${n.id}"` : ''} ${n.v ? `data-v="${n.v}"` : ''}>${n.btn}</button>` : n.id ? `<button class="btn small outline" data-act="open" data-id="${n.id}">открыть</button>` : ''}
+      <button class="note-x" data-act="note-x" data-v="${n.k}" aria-label="Скрыть">×</button></div></div>`).join('')}</div>`;
+}
 
 // ═════════ УФ-ИНДЕКС ═════════
 // Данные: Open-Meteo (бесплатно, без ключа). Храним последний прогноз, чтобы работало и без сети.
@@ -535,12 +718,16 @@ function screenHome() {
         <div class="kicker">${esc(meta.name)} · сегодня</div>
         <div class="today-row">${ring(n, steps.length)}
           <div><b>${next ? esc(next.text || product(next.product)?.name || 'Следующий шаг') : steps.length ? 'всё сделано ✦' : 'шагов пока нет'}</b>
-          <span class="muted">${slot.startsWith('eve') ? (eve.mode === 'A' ? `вечер с ${esc(state.profile.activeName || 'активом')}ом` : 'вечер отдыха') : next ? `шаг ${steps.indexOf(next) + 1} из ${steps.length}` : 'кожа говорит спасибо'}</span></div>
+          <span class="muted">${slot.startsWith('eve') ? (eve.mode === 'A' ? `вечер с ${esc(state.profile.activeName || 'активом')}ом` : isSpicDay(today()) ? 'вечер спикул' : 'вечер отдыха') : next ? `шаг ${steps.indexOf(next) + 1} из ${steps.length}` : 'кожа говорит спасибо'}</span></div>
         </div>
         <button class="btn" data-act="tab" data-v="routine">к схеме ухода ${ICONS.arrow}</button>
+        <div class="today-alt"><button class="btn outline small lazy-btn ${(state.log[today()]?.mini || []).length ? 'on' : ''}" data-act="mini-open">минимум · ${miniSteps().length} шага</button>
+        <button class="btn outline small skip-btn ${isSkip(today()) ? 'on' : ''}" data-act="skip" data-v="${today()}">${isSkip(today()) ? 'пауза · вернуть' : 'без ухода'}</button></div>
+        ${courseLine()}
       </div>
     </div>
 
+    ${notesHTML()}
     ${deviceCard()}
     ${uvCard()}
 
@@ -839,6 +1026,7 @@ function screenRoutine() {
     </div>
     ${isEve ? eveSwitch(today()) : ''}
     ${slot === 'device' ? deviceBanner() : ''}
+    ${isEve && isSpicDay(today()) ? `<div class="info dev-warn"><b>Сегодня вечер спикул</b><p>Вместо ${esc(state.profile.activeName || 'актива')}а: умыться → спикулы тонким слоем → успокаивающий крем. Утром мягкий уход и SPF.</p></div>` : ''}
     ${isEve && airToday() ? `<div class="info dev-warn"><b>Сегодня был Air Shot</b><p>Если лоб розовый или чувствительный — переключи вечер на «отдых».</p></div>` : ''}
     <ol class="rsteps">${all.map((s, i) => stepHTML(s, i, done.includes(s.id), all.length, slot)).join('')}</ol>
     ${!all.length ? `<div class="empty"><p class="serif">в этой рутине пока нет шагов</p></div>` : ''}
@@ -1078,6 +1266,7 @@ function openProduct(id) {
       <div class="info"><b>В схеме</b><p>${ins.routines.length ? esc(ins.routines.join(', ')) : 'пока не используется'}</p></div>
       ${ins.expiry ? `<div class="info"><b>Годен после вскрытия до ${fmtDate(ins.expiry.until)}</b><p>${ins.expiry.left < 0 ? 'срок вышел' : `осталось ${ins.expiry.left} дн.`} · открыто ${fmtDate(p.opened)}</p></div>` : ''}
       ${p.status === 'pause' && p.pauseUntil ? `<div class="info"><b>Пауза до ${fmtDate(p.pauseUntil)}</b></div>` : ''}
+      ${(u => u ? `<div class="info"><b>Расход: ~${u.pct}%</b><i class="use-bar"><i style="width:${u.pct}%"></i></i><p>Отмечено ${u.n} ${plural(u.n, 'применение', 'применения', 'применений')} из ${u.est ? 'примерно ' : ''}${u.cap}${u.est ? ' — оценка по объёму, точнее можно указать в редактировании' : ''}.</p></div>` : '')(usageOf(p))}
       ${p.price || p.volume ? `<div class="info"><b>${p.price ? `${Number(p.price).toLocaleString('ru-RU')} ₽` : ''}${p.price && p.volume ? ' · ' : ''}${esc(p.volume)}</b></div>` : ''}
     </div>
     ${p.url ? `<a class="btn outline" style="width:100%;margin-bottom:12px" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${ICONS.link} Открыть ссылку</a>` : ''}
@@ -1142,6 +1331,7 @@ function renderForm(existing) {
     <div class="two">
       <label class="field"><span>Цена, ₽</span><input class="input" type="number" inputmode="numeric" data-f="price" value="${esc(d.price)}"></label>
       <label class="field"><span>Объём</span><input class="input" data-f="volume" value="${esc(d.volume)}" placeholder="50 мл"></label>
+      <label class="field"><span>Хватает на, раз</span><input class="input" type="number" inputmode="numeric" min="1" data-f="uses" value="${esc(d.uses || '')}" placeholder="авто"></label>
     </div>
     ${d.type === 'spf' || d.cat === 'makeup' || d.type === 'bodyspf' ? `<label class="field"><span>SPF</span><input class="input" type="number" inputmode="numeric" min="0" max="100" data-f="spf" value="${esc(d.spf || '')}" placeholder="например, 50"></label>` : ''}
     <label class="field"><span>Ссылка на магазин</span><input class="input" type="url" inputmode="url" data-f="url" value="${esc(d.url || '')}" placeholder="https://…"></label>
@@ -1321,20 +1511,39 @@ const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); const 
 function dayInfo(d) {
   const l = state.log[d] || {};
   const len = k => (l[k] || []).length;
-  const m = len('morning') > 0, eve = len('eveA') + len('eveB') > 0;
+  const m = len('morning') > 0, eve = len('eveA') + len('eveB') > 0 || len('mini') >= 2;
   const any = Object.values(l).some(a => a.length);
-  const active = len('eveA') > 0 || state.eveMode?.[d] === 'A';
+  const active = len('eveA') > 0 || (l.mini || []).includes('active') || state.eveMode?.[d] === 'A';
   return { m, eve, active, any, level: m && eve ? 3 : (m || eve) ? 2 : any ? 1 : 0 };
 }
-const careDay = d => dayInfo(d).level >= 2 || !!state.eveMode?.[d];
+const isSkip = d => !!state.skip?.[d];
+const careDay = d => !isSkip(d) && (dayInfo(d).level >= 2 || !!state.eveMode?.[d]);
+// «день без ухода»: серию не прерывает, но и не добавляет
+function toggleSkip(d) {
+  state.skip ||= {};
+  if (state.skip[d]) {
+    const prev = state.skip[d].prevEve;
+    delete state.skip[d];
+    state.eveMode ||= {};
+    if (prev) state.eveMode[d] = prev; else delete state.eveMode[d];
+    save(); render(); if (sheetOpen() && $('.day-skip')) openDay(d);
+    toast(`${fmtDate(d)} — снова обычный день`);
+    return;
+  }
+  const wasA = eveFor(d).mode === 'A';
+  state.skip[d] = { prevEve: state.eveMode?.[d] || null };
+  if (wasA) setEveMode(d, 'B'); // актив не пропадает — график сдвигается на следующий вечер
+  save(); render(); if (sheetOpen() && $('.day-skip')) openDay(d);
+  toast(`${fmtDate(d)} — пауза${wasA ? ` · ${state.profile.activeName || 'актив'} переехал на следующий вечер` : ''}`);
+}
 
 function streaks() {
   const t = today();
-  let cur = 0, d = careDay(t) ? t : addDays(t, -1);
-  while (careDay(d)) { cur++; d = addDays(d, -1); }
-  const days = Object.keys(state.log).filter(careDay).sort();
+  let cur = 0, d = careDay(t) || isSkip(t) ? t : addDays(t, -1);
+  while (careDay(d) || isSkip(d)) { if (careDay(d)) cur++; d = addDays(d, -1); }
+  const days = [...new Set([...Object.keys(state.log), ...Object.keys(state.skip || {})])].filter(x => careDay(x) || isSkip(x)).sort();
   let best = 0, run = 0, prev = '';
-  for (const x of days) { run = prev && addDays(prev, 1) === x ? run + 1 : 1; best = Math.max(best, run); prev = x; }
+  for (const x of days) { run = (prev && addDays(prev, 1) === x ? run : 0) + (careDay(x) ? 1 : 0); best = Math.max(best, run); prev = x; }
   return { cur, best: Math.max(best, cur) };
 }
 
@@ -1360,7 +1569,7 @@ function calendarHTML() {
     if (info.active) activeN++;
     if (info.level >= 2) careN++;
     const planned = future && plannedMode(d) === 'A';
-    cells.push(`<button class="cal-cell l${future ? 'f' : info.level} ${d === t ? 'is-today' : ''}" ${future ? 'disabled' : `data-act="day" data-v="${d}"`} aria-label="${fmtDate(d)}">
+    cells.push(`<button class="cal-cell l${future ? 'f' : info.level} ${isSkip(d) ? 'skip' : ''} ${d === t ? 'is-today' : ''}" ${future ? 'disabled' : `data-act="day" data-v="${d}"`} aria-label="${fmtDate(d)}">
       <span>${i}</span>${info.active ? '<i class="dot"></i>' : planned ? '<i class="dot plan"></i>' : ''}</button>`);
   }
   return `
@@ -1382,7 +1591,7 @@ function calendarHTML() {
       </div>
     </div>
     <div class="cal-legend">
-      <span><i class="lg l0"></i>ничего</span><span><i class="lg l1"></i>чуть-чуть</span><span><i class="lg l2"></i>утро или вечер</span><span><i class="lg l3"></i>утро и вечер</span>
+      <span><i class="lg l0"></i>ничего</span><span><i class="lg l1"></i>чуть-чуть</span><span><i class="lg l2"></i>утро или вечер</span><span><i class="lg l3"></i>утро и вечер</span><span><i class="lg skip"></i>пауза</span>
       <span><i class="lg dotlg"></i>${esc(state.profile.activeName || 'актив')}</span><span><i class="lg dotlg plan"></i>по плану</span>
     </div>`;
 }
@@ -1392,6 +1601,7 @@ function openDay(d) {
   const eve = eveFor(d);
   openSheet(`<div class="kicker">${d === today() ? 'сегодня' : 'было'}</div>
     <h2 class="pd-name" style="margin:4px 0 10px">${new Date(d + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+    <button class="day-skip ${isSkip(d) ? 'on' : ''}" data-act="skip" data-v="${d}">${ICONS.moon}<span><b>${isSkip(d) ? 'День без ухода · пауза' : 'Отметить день без ухода'}</b><small>${isSkip(d) ? 'серия не прервётся · нажми, чтобы вернуть обычный день' : 'серия не прервётся, Азелик и аппарат сдвинутся'}</small></span></button>
     <div class="kicker" style="margin-bottom:6px">какой был вечер</div>
     ${eveSwitch(d, 'dmode')}
     ${ROUTINE_SLOTS.filter(s => !s.id.startsWith('eve') || s.id === eve.slot).map(s => {
@@ -1679,7 +1889,7 @@ async function copyShopList() {
 // ═════════ ВЫПАДАЮЩЕЕ МЕНЮ ═════════
 const MENU = [
   ['home', 'главная', 'сегодня и любимое'], ['kit', 'косметичка', 'достать и разложить'], ['catalog', 'каталог', 'вся коллекция'],
-  ['routine', 'уход', 'утро, вечер, календарь'], ['fav', 'любимое', 'без чего никак'], ['shop', 'покупки', 'вишлист и траты'], ['profile', 'профиль', 'анализ, копия, версия'],
+  ['routine', 'уход', 'утро, вечер, календарь'], ['progress', 'прогресс', 'курс и фотодневник'], ['fav', 'любимое', 'без чего никак'], ['shop', 'покупки', 'вишлист и траты'], ['profile', 'профиль', 'анализ, копия, версия'],
 ];
 const menuOpen = () => !$('#menu').hidden;
 function openMenu() {
@@ -1702,7 +1912,7 @@ function closeMenu() {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen()) closeMenu(); });
 
 // ═════════ РЕНДЕР ═════════
-const SCREENS = { home: screenHome, kit: screenKit, catalog: screenCatalog, routine: screenRoutine, fav: screenFav, profile: screenProfile, shop: screenShop };
+const SCREENS = { progress: screenProgress, home: screenHome, kit: screenKit, catalog: screenCatalog, routine: screenRoutine, fav: screenFav, profile: screenProfile, shop: screenShop };
 
 function applyFx() {
   document.body.classList.remove('fx-fur', 'fx-puff', 'fx-flat', 'fx-label', 'fx-script');
@@ -1804,6 +2014,14 @@ document.addEventListener('click', async e => {
     case 'fact': draft.actives = draft.actives.includes(v) ? draft.actives.filter(a => a !== v) : [...draft.actives, v]; renderForm(!!product(draft.id)); break;
     case 'tidy': tidyTable(); break;
     case 'allacts': ui.allActs = !ui.allActs; renderForm(!!product(draft.id)); break;
+    case 'skip': toggleSkip(v); break;
+    case 'mini-open': openMini(); break;
+    case 'mini': tickMini(v); break;
+    case 'note-x': (state.dismissed ||= {})[v] = today(); save(); render(); break;
+    case 'mark-low': { const p = product(id); if (p) { p.status = 'low'; save(); render(); toast(`${p.name} — в списке покупок`); } break; }
+    case 'ph-open': openDiaryPhoto(v); break;
+    case 'ph-del': state.photos = (state.photos || []).filter(x => x.id !== v); save(); closeSheet(); render(); toast('Фото удалено'); break;
+    case 'pl-spic': toast('Перетащи плашку «спикулы» на другой вечер — Азелик подстроится'); break;
     case 'pl-wd': toggleWorkDay(v); break;
     case 'pl-eve': { const e2 = eveFor(v); setEveMode(v, e2.mode === 'A' ? 'B' : 'A'); render(); toast(`${fmtDate(v)}: ${eveFor(v).mode === 'A' ? (state.profile.activeName || 'актив') : 'отдых'} · план обновлён`); break; }
     case 'pl-dev': openDevMove(v); break;
@@ -1821,7 +2039,7 @@ document.addEventListener('click', async e => {
     case 'nophoto': draft.photo = ''; renderForm(!!product(draft.id)); break;
     case 'fsave': {
       if (!draft.name.trim() && !draft.brand.trim()) { toast('Напиши название или бренд'); return; }
-      draft.pao = Number(draft.pao) || ''; draft.price = draft.price === '' ? '' : Number(draft.price);
+      draft.pao = Number(draft.pao) || ''; draft.uses = Number(draft.uses) || ''; draft.price = draft.price === '' ? '' : Number(draft.price);
       if (draft.kit !== 'table') draft.pos = null;
       delete draft._inci;
       const before = product(draft.id)?.status;
@@ -1907,6 +2125,7 @@ document.addEventListener('input', e => {
   if (t.dataset.rf) { state.reminders[t.dataset.rf] = t.value; save(); }
   if (t.dataset.bf) { boughtDraft[t.dataset.bf] = t.value; }
   if (t.dataset.xf && spendDraft) { spendDraft[t.dataset.xf] = t.value; }
+  if (t.dataset.cmp === 'pos') { ui.cmpPos = Number(t.value); $('.cmp-view')?.style.setProperty('--pos', t.value + '%'); }
 });
 
 document.addEventListener('change', async e => {
@@ -1915,6 +2134,8 @@ document.addEventListener('change', async e => {
     try { draft.photo = await loadPhoto(t.files[0]); renderForm(!!product(draft.id)); } catch { toast('Не удалось загрузить фото'); }
   }
   if (t.id === 'restore' && t.files[0]) doRestore(t.files[0]);
+  if (t.hasAttribute?.('data-photo-diary') && t.files[0]) { await addDiaryPhoto(t.files[0]); t.value = ''; }
+  if (t.dataset.cmp === 'a' || t.dataset.cmp === 'b') { ui[t.dataset.cmp === 'a' ? 'cmpA' : 'cmpB'] = t.value; render(); }
 });
 
 $('#scrim').addEventListener('click', closeSheet);
@@ -1934,7 +2155,10 @@ function applyUpdate() { if (reg?.waiting) reg.waiting.postMessage('skipWaiting'
 const verNum = v => String(v).split('.').map(n => parseInt(n, 10) || 0);
 function isNewer(a, b) { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
 async function siteVersion() {
-  try { const r = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return null; return (await r.json()).version || null; } catch { return null; }
+  try {
+    const r = await fetch(`./version.js?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return null;
+    return (await r.text()).match(/GLOWBAG_VERSION\s*=\s*['"]([\d.]+)['"]/)?.[1] || null;
+  } catch { return null; }
 }
 // Запасной путь: на сайте версия новее, а sw.js не поменялся — чистим кеш и перезагружаем
 async function forceRefresh(v) {
@@ -1958,7 +2182,8 @@ async function checkUpdate(manual) {
 }
 function setupSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-  navigator.serviceWorker.register('./sw.js').then(r => {
+  // версия в адресе — при новой версии браузер гарантированно ставит новый service worker
+  navigator.serviceWorker.register(`./sw.js?v=${APP_VERSION}`).then(r => {
     reg = r;
     if (r.waiting && navigator.serviceWorker.controller) showUpdateBanner();
     r.addEventListener('updatefound', () => {
