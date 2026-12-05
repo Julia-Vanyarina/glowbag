@@ -4,6 +4,9 @@ export const APP_VERSION = self.GLOWBAG_VERSION;
 export const APP_BUILD = self.GLOWBAG_BUILD;
 
 export const CHANGELOG = [
+  { v: '2.19.1', d: '05.12.2026', items: [
+    'Фото средства больше не вылезает поверх списков (сроки годности, «в уход», «купила»)',
+  ]},
   { v: '2.19.0', d: '05.12.2026', items: [
     'Маски Medicube PDRN Pink Vita и Darling Bamboo Dew — в косметичке, для режима Mask',
     'В «Хочу»: Arencia Deep Water Surge (основа под аппарат), Holy Hyssop (утро, после 17 декабря), флакон-спрей для Anua',

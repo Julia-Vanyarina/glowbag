@@ -1203,7 +1203,7 @@ function analysisHTML() {
 
     <div class="section"><h2 class="h2" style="font-size:24px">сроки годности</h2></div>
     ${a.expiry.length ? a.expiry.slice(0, 8).map(e => `<button class="exp" data-act="open" data-id="${e.p.id}">
-      ${artOf(e.p)}<div><b style="font-size:14px">${esc(e.p.brand)} ${esc(e.p.name)}</b><div class="muted">до ${fmtDate(e.until)}</div></div>
+      <span class="art-box">${artOf(e.p)}</span><div><b style="font-size:14px">${esc(e.p.brand)} ${esc(e.p.name)}</b><div class="muted">до ${fmtDate(e.until)}</div></div>
       <span class="left ${e.left < 31 ? 'bad' : ''}">${e.left < 0 ? 'вышел' : e.left + ' дн.'}</span></button>`).join('')
       : `<p class="muted">Укажи дату вскрытия в карточке средства — и здесь появятся сроки.</p>`}
 
@@ -1288,7 +1288,7 @@ function openProduct(id) {
 
 function openSlotPicker(id) {
   const p = product(id); if (!p) return;
-  openSheet(`<div class="mini-p">${artOf(p)}<div><div class="kicker">в уход</div><h2 class="pd-name" style="font-size:24px">${esc(p.name)}</h2><p class="muted">Отметь рутины — шаг добавится в конец, его можно передвинуть.</p></div></div>
+  openSheet(`<div class="mini-p"><span class="art-box">${artOf(p)}</span><div><div class="kicker">в уход</div><h2 class="pd-name" style="font-size:24px">${esc(p.name)}</h2><p class="muted">Отметь рутины — шаг добавится в конец, его можно передвинуть.</p></div></div>
     <div class="slot-pick">${ROUTINE_SLOTS.map(s => {
       const on = (state.routines[s.id] || []).some(x => x.product === id);
       return `<button class="${on ? 'on' : ''}" style="--t:${s.tint}" data-act="slot-toggle" data-id="${id}" data-v="${s.id}">${ICONS[s.icon]}${s.name}<span class="box">${ICONS.check}</span></button>`;
@@ -1818,7 +1818,7 @@ function screenShop() {
 function openBought(id) {
   const p = product(id); if (!p) return;
   boughtDraft = { price: p.price || '', date: today() };
-  openSheet(`<div class="mini-p">${artOf(p)}<div><div class="kicker">купила</div><h2 class="pd-name" style="font-size:24px">${esc(p.name)}</h2><p class="muted">${esc(p.brand)}</p></div></div>
+  openSheet(`<div class="mini-p"><span class="art-box">${artOf(p)}</span><div><div class="kicker">купила</div><h2 class="pd-name" style="font-size:24px">${esc(p.name)}</h2><p class="muted">${esc(p.brand)}</p></div></div>
     <div class="two" style="margin-top:18px">
       <label class="field"><span>Цена, ₽</span><input class="input" type="number" inputmode="numeric" data-bf="price" value="${esc(boughtDraft.price)}"></label>
       <label class="field"><span>Дата</span><input class="input" type="date" data-bf="date" value="${boughtDraft.date}"></label>

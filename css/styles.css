@@ -804,3 +804,8 @@ button.pl-date.moved { box-shadow: 0 0 0 1.5px #2B2627 inset; }
 .prog-steps li.past { opacity: 1; }
 .prog-steps b { font-family: var(--f-sans); font-weight: 700; }
 .dev-t .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; box-shadow: 0 0 0 1px rgba(43,38,39,.12); }
+/* 2.19.1 — фото-наклейка всегда внутри своей рамки */
+.art-box { position: relative; display: block; width: 100%; aspect-ratio: 70 / 100; }
+.art-box > svg { width: 100%; height: 100%; display: block; }
+.tile, .ccard-art, .rthumb, .pd-art, .shop-art { position: relative; }
+.rthumb, .shop-art, .ccard-art, .tile { overflow: hidden; }
