@@ -126,11 +126,11 @@ function eveSwitch(d, act = 'evemode') {
 }
 // ═════════ АППАРАТ (Medicube AGE-R Booster Pro) ═════════
 const DEV_MODES = {
-  booster: { name: 'Booster X2', light: 'красный', what: 'электропорация — средство впитывается глубже, сияние', base: 'лёгкая сыворотка или ампула: желейный мист, Anua, гель-бустер Medicube', freq: '1–3 раза в неделю' },
-  mc:      { name: 'MC X2', light: 'зелёный', what: 'микротоки — тонус, упругость, гладкость', base: 'крем или гель: желейный мист слоем, сверху можно тонко 345', freq: '2–4 раза в неделю' },
-  derma:   { name: 'Derma Shot X2', light: 'оранжевый', what: 'EMS — мышцы, чёткий контур', base: 'желейный мист, кожа ощутимо влажная', freq: '1–2 раза в неделю' },
+  booster: { name: 'Booster X2', light: 'красный', what: 'электропорация — средство впитывается глубже, сияние', base: 'лёгкая сыворотка или тонер без кислот: Anua 2–3 слоя, Deep Water Surge, желейный мист', freq: '1–3 раза в неделю' },
+  mc:      { name: 'MC X2', light: 'зелёный', what: 'микротоки — тонус, упругость, гладкость', base: 'Anua или Deep Water Surge щедрым слоем, подновлять по ходу', freq: '2–4 раза в неделю' },
+  derma:   { name: 'Derma Shot X2', light: 'оранжевый', what: 'EMS — мышцы, чёткий контур', base: 'Anua или Deep Water Surge, кожа ощутимо влажная', freq: '1–2 раза в неделю' },
   air:     { name: 'Air Shot X2', light: 'синий', what: 'электронидлинг — поры и текстура; только лоб, нос, подбородок; всегда первым', base: 'сухая чистая кожа, без средств', freq: '1 раз в неделю (производитель: до 2–3)' },
-  mask:    { name: 'Mask', light: 'фиолетовый', what: 'поверх тканевой маски — помогает ей впитаться', base: 'тканевая маска без кислот', freq: 'по желанию' },
+  mask:    { name: 'Mask', light: 'фиолетовый', what: 'поверх тканевой маски — помогает ей впитаться', base: 'тканевая маска: Medicube PDRN Pink Vita или Darling Bamboo Dew', freq: 'по желанию' },
 };
 const DOW = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const dev = () => (state.device ||= { ...DEVICE_DEFAULTS });
@@ -225,9 +225,16 @@ function openDeviceGuide() {
       ${row('вт', 'Booster + MC — сияние, тонус')}${row('чт', 'Derma Shot + MC — контур')}${row('сб', 'Air Shot — лоб, нос, подбородок; вечером при покраснении — «отдых»')}${row('вс', 'Mask поверх тканевой маски или пропуск')}${row('пн, ср, пт', 'офис — без аппарата')}</table></div>
     <div class="dev-sec"><h3>Режимы</h3>${Object.values(DEV_MODES).map(m => `<div class="dev-mode"><b>${m.name}</b> <small>${m.light} свет · ${m.freq}</small><p>${m.what}. Основа: ${m.base}.</p></div>`).join('')}
       <p class="muted">Dual — две технологии сразу, с января. AI Mode не знает про Азелик — сверяй с этой схемой.</p></div>
-    <div class="dev-sec"><h3>Можно</h3><p>Желейный мист Dr.Althea (до 05.01.2027) · Anua Rice 70 · тканевая маска без кислот · Round Lab — только протереть до · 345 / 147 — только после.</p>
-      <h3>Нельзя</h3><p>Азелик · Циновит · спикулы (и не в тот же день) · мист с хлорноватистой кислотой · Effaclar MAT+ · SPF, BB, макияж — процедура только на чистую кожу.</p></div>
+    <div class="dev-sec"><h3>Уровни и время</h3><table class="dev-t">
+      ${row('уровни', '6 штук. Первые 1–2 недели — 1–2, потом рабочие 2–3. Выше — только если совсем не щиплет; сильнее ≠ лучше')}
+      ${row('время', 'каждый режим сам выключается через 5 минут; сеанс — 2 режима, около 10 минут; один сеанс в день')}
+      ${row('тонкие зоны', 'вокруг глаз, носа и рта — всегда уровень 1')}</table></div>
+    <div class="dev-sec"><h3>Подсветка</h3><p class="muted">Цвет можно выбрать к любому режиму во вкладке Control приложения AGE-R. Голубой — только через приложение.</p><table class="dev-t">
+      ${row('<i class="led" style="background:#F2626B"></i>красный', 'сияние, упругость — под Booster')}${row('<i class="led" style="background:#7ED87A"></i>зелёный', 'объём')}${row('<i class="led" style="background:#F2A83B"></i>оранжевый', 'тон, упругость')}${row('<i class="led" style="background:#F5D23A"></i>жёлтый', 'ритм кожи')}${row('<i class="led" style="background:#D56BEB"></i>фиолетовый', 'баланс')}${row('<i class="led" style="background:#3F8EE8"></i>синий', 'успокоение — если кожа раздражена')}${row('<i class="led" style="background:#7EE6F5"></i>голубой', 'поры — под Air Shot')}</table></div>
+    <div class="dev-sec"><h3>Можно</h3><p>Anua Rice 70 (удобно — во флаконе-спрее, встряхивать) · желейный мист Dr.Althea (до 05.01.2027) · Deep Water Surge Arencia — основа на замену · маски Medicube PDRN Pink Vita и Darling Bamboo Dew — под Mask · Round Lab — только протереть до · 345 / 147 — только после.</p>
+      <h3>Нельзя</h3><p>Holy Hyssop, Red Smoothie, Vitamin C Booster и любые сыворотки с витамином C и кислотами · Азелик · Циновит · спикулы (и не в тот же день) · мист с хлорноватистой кислотой · Effaclar MAT+ · SPF, BB, макияж — процедура только на чистую кожу.</p></div>
     <div class="dev-sec"><h3>Порядок и техника</h3><p><b>Порядок режимов: Air Shot (по сухой коже) → Booster → MC → Derma Shot.</b> Уровень 1 в первый раз и всегда на тонких зонах — вокруг глаз, носа и рта. Каждый режим сам выключается через 5 минут. Медленно, снизу вверх и от центра наружу, без нажима; вся головка касается кожи. Шея (без кадыка и щитовидки) → челюсть → щёки → под глазами только по кости, только MC на минимуме → лоб. Веки нельзя. Не на сухую кожу — подсохло, добавь мист.</p></div>
+    <div class="dev-sec"><h3>Хранение и чистка</h3><p>После каждой процедуры — головку влажной салфеткой без спирта и насухо. Спиртом — изредка и только металл, не резинку и не пластик, дать высохнуть. Хранить сухим в коробке или чехле: не в ванной, не у батареи и не на подоконнике. Заряжать, когда садится, на проводе постоянно не держать.</p></div>
     <div class="dev-sec"><h3>Когда остановиться</h3><table class="dev-t">
       ${row('резко покалывает', 'добавить мист или снизить уровень')}${row('краснота дольше часа', 'вечером «отдых», аппарат пауза 3–5 дней')}${row('жжение, шелушение, воспаления', 'аппарат пауза на неделю — Азелик важнее')}${row('2 недели спокойно', '+1 уровень')}</table></div>
     <div class="dev-sec"><h3>Настройки</h3><p class="muted">${D.arrived ? `Пришёл ${fmtDate(D.arrived)}.` : 'Ещё не пришёл.'} Основная схема с ${fmtDate(D.mainFrom)}.</p>
@@ -1494,6 +1501,21 @@ function migrate(s) {
     const devP = s.products.find(p => p.type === 'device');
     for (const set of [s.routines, s.altRoutines || {}]) (set.device || []).forEach(st => { if (st.kind === 'modes' && !st.product && devP) st.product = devP.id; });
     s.schema = 11;
+  }
+  if ((s.schema || 11) < 12) {
+    // Азелик через вечер до 17 декабря (вместо 14 дней) — как фактически получается, ежедневно — вместе с основной схемой аппарата
+    if (s.profile && Number(s.profile.rampDays) === 14 && s.profile.activeStart === '2026-11-19') s.profile.rampDays = 28;
+    s.schema = 12;
+  }
+  if ((s.schema || 12) < 13) {
+    const has = re => s.products.some(p => re.test(`${p.brand} ${p.name}`));
+    const add = p => s.products.push(Object.assign({ id: uid(), cat: 'face', actives: [], kit: 'shelf', color: '', photo: '', opened: '', pao: '', price: '', volume: '', url: '', inci: '', note: '', rebuy: '', spf: '', uses: '', fav: false, rating: 0 }, p));
+    if (!has(/pdrn pink vita/i)) add({ name: 'PDRN Pink Vita Coating Mask', brand: 'medicube', type: 'mask', status: 'use', color: '#F3D3DA', actives: ['pdrn', 'collagen'], note: 'Тканевая — под режим Mask аппарата' });
+    if (!has(/bamboo dew/i)) add({ name: 'Bamboo Dew', brand: 'Darling', type: 'mask', status: 'use', color: '#CFE6B8', actives: ['hyaluronic', 'allantoin'], note: 'Тканевая, увлажняющая; немного отдушки — не на раздражённую кожу. Под режим Mask' });
+    if (!has(/deep water surge/i)) add({ name: 'Deep Water Surge Serum', brand: 'Arencia', type: 'serum', status: 'wish', color: '#D7E3F3', actives: ['hyaluronic', 'panthenol', 'betaine', 'peptides'], note: 'Основа под аппарат вместо желейного миста (тот годен до 05.01). Без кислот — для Booster, MC, Derma Shot' });
+    if (!has(/holy hyssop/i)) add({ name: 'Holy Hyssop Serum', brand: 'Arencia', type: 'serum', status: 'wish', color: '#CFE6B8', actives: ['vitc', 'niacinamide', 'hyaluronic'], note: 'Утром для сияния, после 17 декабря. НЕ под аппарат — витамин C' });
+    if (!has(/спрей|спрэй|spray bottle/i)) add({ name: 'Флакон-спрей 50–100 мл', brand: '', type: 'mist', status: 'wish', color: '#F1ECE4', note: 'Налить Anua Rice 70 — удобный мист под аппарат, встряхивать перед использованием' });
+    s.schema = 13;
   }
   s.device = Object.assign({ ...DEVICE_DEFAULTS }, s.device || {});
   if (!s.fx || s.fx === 'fur') s.fx = 'script';

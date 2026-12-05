@@ -4,6 +4,16 @@ export const APP_VERSION = self.GLOWBAG_VERSION;
 export const APP_BUILD = self.GLOWBAG_BUILD;
 
 export const CHANGELOG = [
+  { v: '2.19.0', d: '05.12.2026', items: [
+    'Маски Medicube PDRN Pink Vita и Darling Bamboo Dew — в косметичке, для режима Mask',
+    'В «Хочу»: Arencia Deep Water Surge (основа под аппарат), Holy Hyssop (утро, после 17 декабря), флакон-спрей для Anua',
+    'Инструкция аппарата исправлена: 6 уровней, 5 минут на режим, цвет подсветки выбирается и что значит каждый',
+    'В инструкции — хранение и чистка аппарата, что можно и нельзя под него из новых средств',
+  ]},
+  { v: '2.18.1', d: '05.12.2026', items: [
+    'Азелик через вечер до 17 декабря, каждый вечер — с 17-го, вместе с основной схемой аппарата',
+    'В плане больше нет «изменено вручную» на вечерах отдыха через день',
+  ]},
   { v: '2.18.0', d: '30.11.2026', items: [
     'Кнопка «минимум» — ленивый вечер в 3 шага, день засчитан и курс не прерывается',
     'Новый раздел «прогресс»: курс Азелика по неделям, дата оценки, когда идти к дерматологу',
@@ -374,7 +384,7 @@ export const REMINDER_DEFAULTS = { evening: '20:30', day: '12:00', off: [] };
 
 export function seedState() {
   return {
-    schema: 11,
+    schema: 13,
     device: { ...DEVICE_DEFAULTS },
     uv: null,
     uvPlace: null,
@@ -396,7 +406,7 @@ export function seedState() {
       skin: 'Комбинированная',
       notes: 'Т-зона блестит, щёки сушит батарея. Бугорки на лбу.',
       activeStart: '2026-11-19',
-      rampDays: 14,
+      rampDays: 28,
       activeName: 'Азелик',
     },
     log: {},

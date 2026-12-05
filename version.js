@@ -1,4 +1,4 @@
 // ═══ ВЕРСИЯ ПРИЛОЖЕНИЯ — единственное место, где её нужно менять ═══
 // При обновлении поменяй две строки ниже и добавь запись в CHANGELOG (js/data.js).
-self.GLOWBAG_VERSION = '2.18.0';
-self.GLOWBAG_BUILD = '30.11.2026';
+self.GLOWBAG_VERSION = '2.19.0';
+self.GLOWBAG_BUILD = '05.12.2026';

@@ -803,3 +803,4 @@ button.pl-date.moved { box-shadow: 0 0 0 1.5px #2B2627 inset; }
 .prog-steps li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; font-size: 13px; opacity: .65; }
 .prog-steps li.past { opacity: 1; }
 .prog-steps b { font-family: var(--f-sans); font-weight: 700; }
+.dev-t .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; box-shadow: 0 0 0 1px rgba(43,38,39,.12); }
