@@ -809,3 +809,17 @@ button.pl-date.moved { box-shadow: 0 0 0 1.5px #2B2627 inset; }
 .art-box > svg { width: 100%; height: 100%; display: block; }
 .tile, .ccard-art, .rthumb, .pd-art, .shop-art { position: relative; }
 .rthumb, .shop-art, .ccard-art, .tile { overflow: hidden; }
+
+/* ═════════ 2.20.0 — выбросить / не брать ═════════ */
+.bad-warn { margin: 10px 0 12px; padding: 12px 14px; border-radius: 16px; background: #FBEDEF; box-shadow: inset 0 0 0 1.5px #E7A9B4; }
+.bad-warn b { display: block; font-family: var(--f-sans); font-size: 14px; color: #8E2236; margin-bottom: 3px; }
+.bad-warn p { margin: 2px 0; font-size: 13px; line-height: 1.4; }
+.bad-warn .btn { margin-top: 8px; }
+.bad-warn.soft { background: #FBF4E8; box-shadow: inset 0 0 0 1.5px #EBCFA0; }
+.bad-warn.soft b { color: #7A5418; }
+.nope-row .vchip { cursor: default; }
+.shopscr .seg { flex-wrap: nowrap; }
+.shopscr .seg button { padding-left: 9px; padding-right: 9px; font-size: 13.5px; gap: 5px; white-space: nowrap; }
+.shopscr .seg button svg { width: 15px; height: 15px; }
+.shopscr .seg.wide { grid-template-columns: repeat(4, auto); }
+.shopscr .seg.wide button { padding: 9px 7px; }

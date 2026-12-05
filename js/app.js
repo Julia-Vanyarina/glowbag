@@ -22,7 +22,7 @@ let state;
 const ui = { tab: 'home', cat: 'all', filter: 'all', q: '', kitCat: 'all', slot: null, edit: false, search: false, enter: true, rview: 'today', calMonth: '', shopTab: 'list' };
 let draft = null, stepDraft = null;
 
-const STATUS_ORDER = ['use', 'low', 'order', 'pause', 'wish', 'empty'];
+const STATUS_ORDER = ['use', 'low', 'order', 'pause', 'wish', 'empty', 'gone'];
 // места в косметичке: центр по x (%), низ (%), наклон
 const SLOTS = [[20, 47, -14], [36, 51, -5], [52, 49, 5], [67, 52, -3], [82, 46, 12], [28, 40, 8], [60, 41, -9], [44, 42, 10], [75, 40, -12]];
 const CARD_BGS = [C.ivory, C.blue2, C.cream, C.white, C.pink, C.cream, C.lav2, C.ivory];
@@ -37,7 +37,7 @@ function toast(msg) {
 }
 
 const product = id => state.products.find(p => p.id === id);
-const live = p => p.status !== 'empty';
+const live = p => p.status !== 'empty' && p.status !== 'gone';
 // стол растёт, когда на нём много средств, а сами средства чуть уменьшаются
 const tableSize = n => n >= 8 ? 'tbl-l' : n >= 5 ? 'tbl-m' : '';
 // раскладывает средства на столе ровными рядами, без наложений
@@ -566,6 +566,83 @@ function notesHTML() {
     <div class="nt"><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div>
     <div class="nb">${n.act ? `<button class="btn small" data-act="${n.act}" ${n.id ? `data-id="${n.id}"` : ''} ${n.v ? `data-v="${n.v}"` : ''}>${n.btn}</button>` : n.id ? `<button class="btn small outline" data-act="open" data-id="${n.id}">открыть</button>` : ''}
       <button class="note-x" data-act="note-x" data-v="${n.k}" aria-label="Скрыть">×</button></div></div>`).join('')}</div>`;
+}
+
+// ═════════ ВЫБРОСИТЬ И «НЕ БРАТЬ» ═════════
+const BAD_WHY = [['irritation', 'раздражение, жжение'], ['breakout', 'высыпания, забило поры'], ['dry', 'сушит, стягивает'], ['greasy', 'жирно, тяжело'],
+  ['noeffect', 'нет эффекта'], ['texture', 'не нравится текстура'], ['smell', 'не нравится запах'], ['allergy', 'аллергия, зуд'], ['pills', 'скатывается, плохо под макияж']];
+const BAD_MAP = Object.fromEntries(BAD_WHY);
+const isBad = p => p.verdict === 'bad';
+const normName = x => String(x || '').toLowerCase().replace(/[^a-zа-яё0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2);
+// то же средство уже не подошло? — совпадает бренд и большая часть слов названия
+function badMatch(brand, name) {
+  const b = normName(brand).join(' '), nw = normName(name);
+  if (!nw.length) return null;
+  return state.products.find(p => isBad(p) && (!b || normName(p.brand).join(' ') === b) && (() => {
+    const pw = normName(p.name); if (!pw.length) return false;
+    const common = nw.filter(w => pw.includes(w)).length;
+    return common / Math.min(nw.length, pw.length) >= 0.6;
+  })()) || null;
+}
+// общие «подозрительные» ингредиенты с тем, что не подошло (без воды, глицерина, консервантов и загустителей)
+const BORING = new Set(['base', 'humect', 'preserv', 'chel', 'ph', 'thick', 'solvent', 'emuls', 'film']);
+function suspects(inci, skipId = '') {
+  if (!inci) return [];
+  const mine = parseInci(inci).items.filter(x => !BORING.has(x.role)).map(x => x.name.toLowerCase());
+  const out = [];
+  for (const p of state.products.filter(x => isBad(x) && x.inci && x.id !== skipId)) {
+    const theirs = new Set(parseInci(p.inci).items.filter(x => !BORING.has(x.role)).map(x => x.name.toLowerCase()));
+    const common = mine.filter(x => theirs.has(x));
+    if (common.length) out.push({ p, common });
+  }
+  return out;
+}
+function badWarnHTML(brand, name, inci, selfId = '') {
+  const m = badMatch(brand, name);
+  const same = m && m.id !== selfId ? `<div class="bad-warn"><b>Это средство тебе уже не подошло</b><p>${fmtDate(m.goneDate || '')}${m.badWhy?.length ? ': ' + m.badWhy.map(k => BAD_MAP[k]).join(', ') : ''}${m.badNote ? ` — «${esc(m.badNote)}»` : ''}</p></div>` : '';
+  const sus = suspects(inci, selfId).slice(0, 3);
+  const ing = sus.length ? `<div class="bad-warn soft"><b>Общие ингредиенты с тем, что не подошло</b>${sus.map(x => `<p>${esc(x.p.brand)} ${esc(x.p.name)}: ${x.common.slice(0, 6).map(esc).join(', ')}${x.common.length > 6 ? '…' : ''}</p>`).join('')}<p class="muted">Это не обязательно виновник — но стоит присмотреться.</p></div>` : '';
+  return same + ing;
+}
+function openToss(id) {
+  const p = product(id); if (!p) return;
+  openSheet(`<div class="mini-p"><span class="art-box">${artOf(p)}</span><div><div class="kicker">выбросить</div><h2 class="pd-name" style="font-size:24px">${esc(p.name)}</h2><p class="muted">${esc(p.brand)}</p></div></div>
+    <p class="muted" style="margin:12px 0 10px">Почему?</p>
+    <div class="stack">
+      <button class="btn outline" data-act="toss-empty" data-id="${id}">${ICONS.jar} Закончилось</button>
+      <button class="btn orange" data-act="toss-bad" data-id="${id}">Не подошло — запомнить и не покупать</button>
+      <button class="btn outline" data-act="toss-other" data-id="${id}" data-v="expired">Испортилось / срок вышел</button>
+      <button class="btn outline" data-act="toss-other" data-id="${id}" data-v="other">Разонравилось, отдала, другое</button>
+    </div>`);
+}
+let badDraft = null;
+function openBad(id) {
+  const p = product(id); if (!p) return;
+  badDraft ||= { id, why: [...(p.badWhy || [])], note: p.badNote || '' };
+  openSheet(`<div class="mini-p"><span class="art-box">${artOf(p)}</span><div><div class="kicker">не подошло</div><h2 class="pd-name" style="font-size:24px">${esc(p.name)}</h2><p class="muted">${esc(p.brand)}</p></div></div>
+    <p class="muted" style="margin:12px 0 8px">Что было не так? Можно несколько.</p>
+    <div class="opt-grid">${BAD_WHY.map(([k, n]) => `<button class="opt ${badDraft.why.includes(k) ? 'on' : ''}" data-act="bad-why" data-v="${k}">${n}</button>`).join('')}</div>
+    <label class="field" style="margin-top:12px"><span>Заметка для себя</span><textarea class="input" data-bad="note" placeholder="например: щипало после Азелика, высыпало на подбородке">${esc(badDraft.note)}</textarea></label>
+    ${p.inci ? '<p class="muted">Состав сохранён — при новых покупках приложение сравнит их с этим средством.</p>' : '<p class="muted">Совет: впиши состав в карточку — тогда новые средства будут сравниваться с этим, и найдутся общие ингредиенты.</p>'}
+    <div class="row between" style="margin-top:14px"><button class="btn outline" data-act="open" data-id="${id}">Назад</button><button class="btn orange" data-act="bad-save" data-id="${id}">Запомнить</button></div>`);
+}
+function tossProduct(p, reason) {
+  p.status = 'gone'; p.goneDate = today(); p.goneReason = reason; p.kit = 'shelf'; p.pos = null; p.fav = false;
+  let n = 0;
+  for (const set of [state.routines, state.altRoutines || {}]) for (const k of Object.keys(set)) (set[k] || []).forEach(st => { if (st.product === p.id) { st.product = ''; n++; } });
+  return n;
+}
+function nopeList() {
+  const list = state.products.filter(isBad).sort((a, b) => (b.goneDate || '').localeCompare(a.goneDate || ''));
+  if (!list.length) return `<div class="empty"><p class="serif">тут будет то, что не подошло</p><p class="muted">В карточке средства нажми «Выбросить» → «Не подошло». Приложение запомнит и предупредит, если соберёшься купить снова.</p></div>`;
+  return `<p class="muted" style="margin:18px 0 10px">Не покупать снова. Приложение предупредит, если такое средство попадёт в «Хочу» или в новое.</p>
+    ${list.map(p => `<div class="empty-row nope-row">
+      <button class="shop-art" data-act="open" data-id="${p.id}">${artOf(p)}</button>
+      <div class="shop-txt"><small>${esc(p.brand)}${p.goneDate ? ' · ' + fmtDate(p.goneDate) : ''}</small><b>${esc(p.name)}</b>
+        ${p.badWhy?.length ? `<div class="verdicts">${p.badWhy.map(k => `<span class="vchip on no">${BAD_MAP[k]}</span>`).join('')}</div>` : ''}
+        ${p.badNote ? `<p class="muted" style="margin:4px 0 0;font-size:12.5px">«${esc(p.badNote)}»</p>` : ''}
+      </div></div>`).join('')}
+    <button class="btn outline" style="width:100%;margin-top:10px" data-act="copy-nope">Скопировать список «не брать»</button>`;
 }
 
 // ═════════ УФ-ИНДЕКС ═════════
@@ -1280,8 +1357,12 @@ function openProduct(id) {
     ${p.status === 'order' ? `<button class="btn orange" style="width:100%;margin-bottom:12px" data-act="arrived" data-id="${p.id}">${ICONS.bag} Пришло — в косметичку</button>` : ''}
     ${['low', 'wish'].includes(p.status) || p.rebuy === 'yes' ? `<button class="btn orange" style="width:100%;margin-bottom:12px" data-act="bought" data-id="${p.id}">${ICONS.cart} Купила</button>` : ''}
     ${p.inci ? `<details class="inci-box"><summary>Состав — исходный текст</summary><p>${esc(p.inci)}</p></details>` : ''}
+    ${isBad(p) ? `<div class="bad-warn"><b>Не подошло${p.goneDate ? ' · ' + fmtDate(p.goneDate) : ''}</b><p>${(p.badWhy || []).map(k => BAD_MAP[k]).join(', ') || 'причина не указана'}${p.badNote ? ` — «${esc(p.badNote)}»` : ''}</p><button class="btn small outline" data-act="toss-bad" data-id="${p.id}">изменить</button></div>` : ''}
+    ${p.status === 'gone' && !isBad(p) ? `<div class="info"><b>Выброшено${p.goneDate ? ' · ' + fmtDate(p.goneDate) : ''}</b><p>${p.goneReason === 'expired' ? 'испортилось / срок вышел' : 'разонравилось или отдала'}</p></div>` : ''}
+    ${p.status !== 'gone' && p.status !== 'wish' ? '' : badWarnHTML(p.brand, p.name, p.inci, p.id)}
     <div class="row between">
-      <button class="btn danger" data-act="del" data-id="${p.id}" aria-label="Удалить">${ICONS.trash}</button>
+      <button class="btn danger" data-act="del" data-id="${p.id}" aria-label="Удалить совсем">${ICONS.trash}</button>
+      ${p.status === 'gone' ? `<button class="btn outline" data-act="unthrow" data-id="${p.id}">вернуть в косметичку</button>` : live(p) && p.status !== 'wish' ? `<button class="btn outline" data-act="toss" data-id="${p.id}">выбросить</button>` : ''}
       <button class="btn orange" data-act="edit" data-id="${p.id}">Изменить</button>
     </div>`);
 }
@@ -1314,6 +1395,7 @@ function renderForm(existing) {
   const d = draft;
   const scroll = $('#sheet')?.scrollTop || 0;
   openSheet(`<h2 class="pd-name" style="margin-top:4px">${existing ? 'изменить средство' : 'новое средство'}</h2>
+    ${badWarnHTML(d.brand, d.name, d.inci, d.id)}
     <div class="form-hero">
       <div>${d.photo ? `<img class="photo" src="${d.photo}" alt="">` : `<div class="tile" style="--bg:${CAT_MAP[d.cat].color}">${productArt(TYPE_MAP[d.type]?.shape, d.color, d.brand || d.name)}</div>`}</div>
       <div class="stack">
@@ -1743,7 +1825,7 @@ function shopRow(p, why) {
 
 function screenShop() {
   const tab = ui.shopTab;
-  const segs = [['list', 'список', ICONS.cart], ['empty', 'пустые', ICONS.jar], ['spend', 'траты', ICONS.wallet]];
+  const segs = [['list', 'список', ICONS.cart], ['empty', 'пустые', ICONS.jar], ['nope', 'не брать', ICONS.close], ['spend', 'траты', ICONS.wallet]];
   let body = '';
   if (tab === 'list') {
     const { low, rebuy, wish, order } = shopLists();
@@ -1760,6 +1842,8 @@ function screenShop() {
         <button class="btn orange" data-act="new-wish">${ICONS.plus} В вишлист</button>
         ${low.length + rebuy.length + wish.length ? `<button class="btn outline" data-act="copy-shoplist">Скопировать список</button>` : ''}
       </div>`;
+  } else if (tab === 'nope') {
+    body = nopeList();
   } else if (tab === 'empty') {
     const y = today().slice(0, 4);
     const list = [...state.empties].sort((a, b) => b.date.localeCompare(a.date));
@@ -2020,6 +2104,7 @@ document.addEventListener('click', async e => {
     case 'qstatus': {
       const p = product(id); const was = p.status; p.status = v; if (v !== 'pause') p.pauseUntil = '';
       if (v === 'empty' && was !== 'empty') { save(); render(); openEmpty(id); break; }
+      if (v === 'gone' && was !== 'gone') { p.status = was; openToss(id); break; }
       if (v === 'use' && !p.opened) p.opened = today();
       if (v === 'use' && p.kit === 'shelf') p.kit = 'bag';
       save(); render();
@@ -2037,6 +2122,14 @@ document.addEventListener('click', async e => {
     case 'tidy': tidyTable(); break;
     case 'allacts': ui.allActs = !ui.allActs; renderForm(!!product(draft.id)); break;
     case 'skip': toggleSkip(v); break;
+    case 'toss': openToss(id); break;
+    case 'toss-empty': { const p = product(id); p.status = 'empty'; save(); render(); openEmpty(id); break; }
+    case 'toss-bad': badDraft = null; openBad(id); break;
+    case 'bad-why': { const a = badDraft.why, k = a.indexOf(v); if (k >= 0) a.splice(k, 1); else a.push(v); const keep = $('#sheet').scrollTop; openBad(badDraft.id); $('#sheet').scrollTop = keep; break; }
+    case 'bad-save': { const p = product(id); const n = p.status === 'gone' ? 0 : tossProduct(p, 'bad'); p.verdict = 'bad'; p.badWhy = [...badDraft.why]; p.badNote = badDraft.note.trim(); p.rebuy = 'no'; badDraft = null; save(); closeSheet(); render(); toast(`Запомнила: не покупать${n ? ` · убрала из схемы (${n})` : ''}`); break; }
+    case 'toss-other': { const p = product(id); const n = tossProduct(p, v); save(); closeSheet(); render(); toast(`Выброшено${n ? ` · убрала из схемы (${n})` : ''}`); break; }
+    case 'unthrow': { const p = product(id); p.status = 'use'; p.verdict = ''; p.goneDate = ''; p.kit = 'bag'; save(); render(); openProduct(id); toast('Вернула в косметичку — шаги схемы добавь заново'); break; }
+    case 'copy-nope': { const t = 'Не покупать:\n' + state.products.filter(isBad).map(p => `— ${p.brand} ${p.name}${p.badWhy?.length ? ' (' + p.badWhy.map(k => BAD_MAP[k]).join(', ') + ')' : ''}`).join('\n'); navigator.clipboard?.writeText(t).then(() => toast('Скопировано'), () => toast('Не получилось скопировать')); break; }
     case 'mini-open': openMini(); break;
     case 'mini': tickMini(v); break;
     case 'note-x': (state.dismissed ||= {})[v] = today(); save(); render(); break;
@@ -2147,6 +2240,7 @@ document.addEventListener('input', e => {
   if (t.dataset.rf) { state.reminders[t.dataset.rf] = t.value; save(); }
   if (t.dataset.bf) { boughtDraft[t.dataset.bf] = t.value; }
   if (t.dataset.xf && spendDraft) { spendDraft[t.dataset.xf] = t.value; }
+  if (t.dataset.bad === 'note' && badDraft) badDraft.note = t.value;
   if (t.dataset.cmp === 'pos') { ui.cmpPos = Number(t.value); $('.cmp-view')?.style.setProperty('--pos', t.value + '%'); }
 });
 
