@@ -173,19 +173,19 @@ function deviceCard() {
   const D = dev(), pl = devicePlan();
   if (pl.st === 'wait') return `<div class="dev-card wait"><div class="dev-ico">${ICONS.device}</div>
     <div><div class="kicker">аппарат · AGE-R</div><b>Едет к тебе</b><span class="muted">Когда придёт — отметь, и план режимов включится.</span></div>
-    <div class="dev-btns"><button class="btn small" data-act="dev-arrived">Пришёл!</button><button class="btn small outline" data-act="dev-guide">инструкция</button></div></div>`;
+    <div class="dev-btns"><button class="btn small" data-act="dev-arrived">Пришёл!</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
   const nx = nextDeviceDay();
   if (pl.st === 'off') {
     if (!isHome(today())) return '';
     return `<div class="dev-card"><div class="dev-ico">${ICONS.device}</div>
       <div><div class="kicker">аппарат · сегодня</div><b>Без аппарата</b><span class="muted">${esc(pl.why || '')}${nx ? ` · дальше ${DOW[new Date(nx.d + 'T12:00').getDay()]}: ${modesTxt(nx.p.modes)}` : ''}</span></div>
-      <div class="dev-btns"><button class="btn small outline" data-act="dev-guide">инструкция</button></div></div>`;
+      <div class="dev-btns"><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
   }
   const { n, steps } = slotProgress('device');
   return `<div class="dev-card on"><div class="dev-ico">${ICONS.device}</div>
     <div><div class="kicker">аппарат · утро${pl.phase === 'intro' ? ' · знакомство' : ''}</div><b>${modesTxt(pl.modes, pl)}${pl.optional ? ' · по желанию' : ''}</b>
       <span class="muted">${n === steps.length && n ? 'сделано ✦' : `${n} из ${steps.length} шагов`} · ${pl.trial ? 'проба Air Shot · по сухой коже, уровень 1' : pl.modes.includes('air') ? 'Air Shot первым, по сухой коже' : pl.phase === 'intro' ? 'уровень 1, 5–7 минут' : 'около 1 минуты на зону'}</span></div>
-    <div class="dev-btns"><button class="btn small" data-act="dev-open">к процедуре</button><button class="btn small outline" data-act="dev-guide">инструкция</button></div></div>`;
+    <div class="dev-btns"><button class="btn small" data-act="dev-open">к процедуре</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
 }
 // разбор состава: найденные активы + каждый ингредиент по ролям
 function inciHTML(r, { open = false } = {}) {
@@ -208,13 +208,31 @@ function deviceBanner() {
   const head = pl.st === 'on' ? `Сегодня: ${modesTxt(pl.modes, pl)}${pl.optional ? ' · по желанию' : ''}` : pl.st === 'wait' ? 'Аппарат ещё едет' : 'Сегодня без аппарата';
   const sub = pl.st === 'on' ? (pl.trial ? `первый Air Shot: по сухой коже, сначала 1 минута на подбородке, ждём 10 минут, потом лоб и нос 3 минуты на уровне 1; MC — по желанию${eveFor(today()).mode === 'A' ? ' · вечер переключи на «отдых»' : ' · вечер без Азелика ✓'}` : pl.modes.includes('air') ? 'Air Shot первым по сухой коже, потом мист и MC' : pl.phase === 'intro' ? 'знакомство · уровень 1 · 5–7 минут' : 'около 1 минуты на зону · медленно, без нажима') : pl.st === 'wait' ? 'шаги можно посмотреть заранее' : (pl.why || '');
   return `<div class="dev-banner ${pl.st}"><div><b>${head}</b><span>${esc(sub)}</span></div>
-    ${pl.st === 'wait' ? `<button class="btn small" data-act="dev-arrived">Пришёл!</button>` : ''}<button class="btn small outline" data-act="dev-guide">инструкция</button></div>`;
+    ${pl.st === 'wait' ? `<button class="btn small" data-act="dev-arrived">Пришёл!</button>` : ''}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div>`;
 }
 function deviceModesNote() {
   const pl = devicePlan();
   if (pl.st === 'wait') return 'Аппарат ещё едет';
   if (pl.st === 'off') return `Сегодня не по плану: ${pl.why || ''}`;
-  return pl.modes.map((k, i) => `${i + 1}) ${DEV_MODES[k].name} — ${DEV_MODES[k].what}`).join(' · ');
+  return pl.modes.map((k, i) => `${i + 1}) ${DEV_MODES[k].name} — ${DEV_MODES[k].what}${ledFor(k) ? ` (свет: ${ledFor(k)[2]})` : ''}`).join(' · ');
+}
+// Шпаргалка по подсветке — как в приложении AGE-R (Guide to LED Effects)
+const LEDS = [
+  ['red', '#F2626B', 'красный', 'Radiance / Firmness', 'сияние, упругость', 'booster'],
+  ['green', '#7ED87A', 'зелёный', 'Volume', 'объём', 'mc'],
+  ['orange', '#F2A83B', 'оранжевый', 'Tone-Up / Firmness', 'тон, упругость', 'derma'],
+  ['yellow', '#F5D23A', 'жёлтый', 'Skin Rhythm', 'ритм кожи', ''],
+  ['purple', '#D56BEB', 'фиолетовый', 'Skin Balance', 'баланс', 'mask'],
+  ['blue', '#3F8EE8', 'синий', 'Skin Soothing', 'успокоение — после чистки, при раздражении', 'air'],
+  ['cyan', '#7EE6F5', 'голубой', 'Pore Care', 'поры — с Air Shot или Booster; включается только через приложение', ''],
+];
+const ledFor = m => LEDS.find(l => l[5] === m);
+function openLedGuide() {
+  openSheet(`<div class="kicker">аппарат · подсветка</div><h2 class="pd-name" style="margin:4px 0 6px">Какой цвет выбрать</h2>
+    <p class="muted" style="margin-bottom:12px">Цвет меняется в приложении AGE-R → Control и подходит к любому режиму.</p>
+    <div class="led-list">${LEDS.map(([, c, ru, en, what, m]) => `<div class="led-row"><i style="background:${c}"></i><div><b>${ru}</b><small>${en}</small></div><span>${what}${m ? `<em>по умолчанию у ${DEV_MODES[m].name}</em>` : ''}</span></div>`).join('')}</div>
+    <div class="info" style="margin-top:12px"><b>Быстрый выбор</b><p>Кожа спокойная — цвет режима по умолчанию. После чистки, выдавливания или если покраснела — синий. Поры и чёрные точки — голубой.</p></div>
+    <button class="btn" style="width:100%;margin-top:14px" data-act="close">Понятно</button>`);
 }
 function openDeviceGuide() {
   const D = dev();
@@ -2145,6 +2163,7 @@ document.addEventListener('click', async e => {
     case 'pl-undo': delete dev().moves?.[v]; save(); closeSheet(); render(); toast('Вернула как по плану'); break;
     case 'pl-reset': dev().moves = {}; save(); render(); toast('Аппарат — снова по плану'); break;
     case 'dev-guide': openDeviceGuide(); break;
+    case 'led-guide': openLedGuide(); break;
     case 'dev-open': ui.tab = 'routine'; ui.rview = 'today'; ui.slot = 'device'; closeSheet(); render(); scrollTo(0, 0); requestAnimationFrame(() => $('.slot.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); break;
     case 'dev-arrived': dev().arrived = today(); state.products.filter(p => p.type === 'device' && !p.opened).forEach(p => p.opened = today()); save(); if (sheetOpen()) openDeviceGuide(); render(); { const pl = devicePlan(); toast(pl.st === 'on' ? `Ура! Сегодня: ${modesTxt(pl.modes)}` : 'Ура! План режимов включён ✦'); } break;
     case 'dev-reset': dev().arrived = ''; save(); openDeviceGuide(); render(); break;

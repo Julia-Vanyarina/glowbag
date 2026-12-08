@@ -823,3 +823,11 @@ button.pl-date.moved { box-shadow: 0 0 0 1.5px #2B2627 inset; }
 .shopscr .seg button svg { width: 15px; height: 15px; }
 .shopscr .seg.wide { grid-template-columns: repeat(4, auto); }
 .shopscr .seg.wide button { padding: 9px 7px; }
+/* 2.20.1 — шпаргалка по цветам */
+.led-list { display: grid; gap: 2px; }
+.led-row { display: grid; grid-template-columns: 18px 108px 1fr; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid rgba(43,38,39,.08); }
+.led-row > i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(43,38,39,.12); }
+.led-row b { display: block; font-family: var(--f-sans); font-size: 14px; }
+.led-row small { font-size: 11px; opacity: .55; }
+.led-row span { font-size: 13px; line-height: 1.35; }
+.led-row em { display: block; font-style: normal; font-size: 11px; opacity: .6; margin-top: 2px; }
