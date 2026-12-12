@@ -156,7 +156,7 @@ function devicePlan(d = today(), o = {}) {
   const mv = !o.raw && D.moves?.[d];
   if (mv) return mv.length
     ? { st: 'on', modes: mv, phase, moved: true }
-    : { st: 'off', modes: [], why: 'процедура перенесена на другой день', moved: true };
+    : { st: 'off', modes: [], why: D.skipped?.[d] ? 'пропущено' : 'процедура перенесена на другой день', moved: true };
   if (isSkip(d)) return { st: 'off', modes: [], why: 'пауза — день без ухода' };
   if (!isHome(d)) return { st: 'off', modes: [], why: 'день в офисе' };
   const w = new Date(d + 'T12:00').getDay();
@@ -179,13 +179,13 @@ function deviceCard() {
     if (!isHome(today()) && !devLog(today()).length) return '';
     return `<div class="dev-card"><div class="dev-ico">${ICONS.device}</div>
       <div><div class="kicker">аппарат · сегодня</div><b>Без аппарата</b><span class="muted">${esc(pl.why || '')}${nx ? ` · дальше ${DOW[new Date(nx.d + 'T12:00').getDay()]}: ${modesTxt(nx.p.modes)}` : ''}</span></div>
-      <div class="dev-btns"><button class="btn small outline" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : '+ отметить режим'}</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
+      <div class="dev-btns"><button class="btn small outline" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : '+ отметить режим'}</button>${devSkipBtns()}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
   }
   const { n, steps } = slotProgress('device');
   return `<div class="dev-card on"><div class="dev-ico">${ICONS.device}</div>
     <div><div class="kicker">аппарат · утро${pl.phase === 'intro' ? ' · знакомство' : ''}</div><b>${modesTxt(pl.modes, pl)}${pl.optional ? ' · по желанию' : ''}</b>
       <span class="muted">${n === steps.length && n ? 'сделано ✦' : `${n} из ${steps.length} шагов`} · ${pl.trial ? 'проба Air Shot · по сухой коже, уровень 1' : pl.modes.includes('air') ? 'Air Shot первым, по сухой коже' : pl.phase === 'intro' ? 'уровень 1, 5–7 минут' : 'около 1 минуты на зону'}</span></div>
-    <div class="dev-btns"><button class="btn small" data-act="dev-open">к процедуре</button><button class="btn small outline" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : 'что сделала'}</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
+    <div class="dev-btns"><button class="btn small" data-act="dev-open">к процедуре</button><button class="btn small outline" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : 'что сделала'}</button>${devSkipBtns()}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
 }
 // разбор состава: найденные активы + каждый ингредиент по ролям
 function inciHTML(r, { open = false } = {}) {
@@ -203,12 +203,20 @@ function inciHTML(r, { open = false } = {}) {
 }
 
 function airToday() { const t = today(), pl = devicePlan(); return devLog(t).some(x => x.m === 'air') || (pl.st === 'on' && pl.modes.includes('air') && (state.log[t]?.device || []).length > 0); }
+// пропустить / перенести / вернуть — как переключатель вечера у Азелика
+function devSkipBtns(d = today()) {
+  const pl = devicePlan(d);
+  if (devLog(d).length) return '';
+  if (pl.st === 'on') return `<button class="btn small outline" data-act="pl-skip" data-v="${d}">пропустить</button><button class="btn small outline" data-act="dev-move" data-v="${d}">перенести</button>`;
+  if (pl.st === 'off' && pl.moved) return `<button class="btn small outline" data-act="pl-undo" data-v="${d}">вернуть ${modesTxt(devicePlan(d, { raw: true }).modes) || 'по плану'}</button>`;
+  return '';
+}
 function deviceBanner() {
   const pl = devicePlan();
   const head = pl.st === 'on' ? `Сегодня: ${modesTxt(pl.modes, pl)}${pl.optional ? ' · по желанию' : ''}` : pl.st === 'wait' ? 'Аппарат ещё едет' : 'Сегодня без аппарата';
   const sub = pl.st === 'on' ? (pl.trial ? `первый Air Shot: по сухой коже, сначала 1 минута на подбородке, ждём 10 минут, потом лоб и нос 3 минуты на уровне 1; MC — по желанию${eveFor(today()).mode === 'A' ? ' · вечер переключи на «отдых»' : ' · вечер без Азелика ✓'}` : pl.modes.includes('air') ? 'Air Shot первым по сухой коже, потом мист и MC' : pl.phase === 'intro' ? 'знакомство · уровень 1 · 5–7 минут' : 'около 1 минуты на зону · медленно, без нажима') : pl.st === 'wait' ? 'шаги можно посмотреть заранее' : (pl.why || '');
   return `<div class="dev-banner ${pl.st}"><div><b>${head}</b><span>${esc(sub)}</span></div>
-    ${pl.st === 'wait' ? `<button class="btn small" data-act="dev-arrived">Пришёл!</button>` : `<button class="btn small" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : 'что сделала'}</button>`}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div>`;
+    ${pl.st === 'wait' ? `<button class="btn small" data-act="dev-arrived">Пришёл!</button>` : `<button class="btn small ${pl.st === 'on' || devLog(today()).length ? '' : 'outline'}" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : pl.st === 'on' ? 'что сделала' : '+ отметить'}</button>${devSkipBtns()}`}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div>`;
 }
 function deviceModesNote() {
   const pl = devicePlan();
@@ -320,6 +328,7 @@ function setDeviceDay(d, modes) {
   const D = dev(); D.moves ||= {};
   const base = devicePlan(d, { preview: true, raw: true }).modes;
   if (sameModes(base, modes)) delete D.moves[d]; else D.moves[d] = [...modes];
+  if (D.skipped) delete D.skipped[d];
 }
 function moveDevice(from, to) {
   if (from === to) return;
@@ -381,7 +390,7 @@ function openDevMove(d) {
     <div class="pl-pick">${opts.map(x => { const w = new Date(x + 'T12:00').getDay(), o = devicePlan(x, { preview: true });
       return `<button class="pl-opt ${isHome(x) ? '' : 'office'}" data-act="pl-move" data-d="${d}" data-v="${x}"><b>${DOW[w]}</b><span>${new Date(x + 'T12:00').getDate()} ${MONTHS_GEN[new Date(x + 'T12:00').getMonth()]}</span><small>${o.st === 'on' ? modesTxt(o.modes) : isHome(x) ? 'свободно' : 'офис'}</small></button>`; }).join('')}</div>` : ''}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
-      ${pl.st === 'on' && d >= t ? `<button class="btn small outline" data-act="pl-skip" data-v="${d}">убрать в этот день</button>` : ''}
+      ${pl.st === 'on' && d >= t ? `<button class="btn small outline" data-act="pl-skip" data-v="${d}">пропустить этот день</button>` : ''}
       ${pl.moved ? `<button class="btn small outline" data-act="pl-undo" data-v="${d}">как было по плану</button>` : ''}
     </div>
     <button class="btn" style="width:100%;margin-top:14px" data-act="close">Готово</button>`);
@@ -2196,9 +2205,10 @@ document.addEventListener('click', async e => {
     case 'dl-add': { const r = devLog(v).slice(), used = new Set(r.map(x => x.m)); const m = Object.keys(DEV_MODES).find(k => !used.has(k)) || 'mc'; r.push({ m, c: defLed(m) }); setDevLog(v, r); openDevMove(v); render(); break; }
     case 'dl-del': { const d = el.dataset.d, r = devLog(d).slice(); r.splice(+v, 1); setDevLog(d, r); openDevMove(d); render(); break; }
     case 'pl-move': closeSheet(); moveDevice(el.dataset.d, v); break;
-    case 'pl-skip': setDeviceDay(v, []); save(); closeSheet(); render(); toast(`${fmtDate(v)} — без аппарата`); break;
-    case 'pl-undo': delete dev().moves?.[v]; save(); closeSheet(); render(); toast('Вернула как по плану'); break;
-    case 'pl-reset': dev().moves = {}; save(); render(); toast('Аппарат — снова по плану'); break;
+    case 'pl-skip': setDeviceDay(v, []); setDevLog(v, []); (dev().skipped ||= {})[v] = 1; save(); closeSheet(); render(); toast(`${fmtDate(v)} — аппарат пропущен · можно вернуть`); break;
+    case 'dev-move': openDevMove(v); requestAnimationFrame(() => $('#sheet .pl-pick')?.scrollIntoView({ block: 'center', behavior: 'smooth' })); break;
+    case 'pl-undo': delete dev().moves?.[v]; if (dev().skipped) delete dev().skipped[v]; save(); closeSheet(); render(); toast('Вернула как по плану'); break;
+    case 'pl-reset': dev().moves = {}; dev().skipped = {}; save(); render(); toast('Аппарат — снова по плану'); break;
     case 'dev-guide': openDeviceGuide(); break;
     case 'led-guide': openLedGuide(); break;
     case 'dev-open': ui.tab = 'routine'; ui.rview = 'today'; ui.slot = 'device'; closeSheet(); render(); scrollTo(0, 0); requestAnimationFrame(() => $('.slot.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); break;
