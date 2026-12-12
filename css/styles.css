@@ -831,3 +831,24 @@ button.pl-date.moved { box-shadow: 0 0 0 1.5px #2B2627 inset; }
 .led-row small { font-size: 11px; opacity: .55; }
 .led-row span { font-size: 13px; line-height: 1.35; }
 .led-row em { display: block; font-style: normal; font-size: 11px; opacity: .6; margin-top: 2px; }
+
+/* ── 2.21: журнал режимов аппарата ── */
+.dl-box { background: #FBF8F3; border-radius: 18px; padding: 14px; margin-top: 6px; box-shadow: 0 1px 0 rgba(43,38,39,.06) inset; }
+.dl-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.dl-head b { font-size: 15px; }
+.dl-head small { font-size: 12px; opacity: .6; }
+.dl-row { display: grid; grid-template-columns: 1.25fr 1fr 32px; gap: 8px; align-items: end; margin-bottom: 10px; }
+.dl-sel { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dl-sel small { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+.dl-sel select { width: 100%; min-width: 0; appearance: none; -webkit-appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%232B2627' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center; border: 1.5px solid rgba(43,38,39,.14); border-radius: 12px; padding: 9px 26px 9px 10px; font-size: 14px; font-weight: 600; }
+.dl-c { position: relative; display: block; }
+.dl-c i { position: absolute; left: 10px; top: 50%; width: 12px; height: 12px; border-radius: 50%; transform: translateY(-50%); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(43,38,39,.12); pointer-events: none; }
+.dl-c select { padding-left: 30px; }
+.dl-del { width: 32px; height: 38px; border: 0; background: transparent; border-radius: 10px; display: grid; place-items: center; opacity: .5; cursor: pointer; }
+.dl-del svg { width: 14px; height: 14px; }
+.dl-empty { margin: 0 0 10px; font-size: 13px; }
+.dl-btns { gap: 8px; flex-wrap: wrap; }
+.dl-dots { display: inline-flex; gap: 3px; margin-left: 2px; font-style: normal; }
+.dl-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
+.pl-empty.btn-empty { border: 1.5px dashed rgba(43,38,39,.25); border-radius: 999px; padding: 6px 10px; background: transparent; font: 500 12px/1.15 var(--f-sans); color: #2B2627; cursor: pointer; opacity: .6; }
+.pl-empty.btn-empty b { font-weight: 700; }

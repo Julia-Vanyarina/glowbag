@@ -4,6 +4,12 @@ export const APP_VERSION = self.GLOWBAG_VERSION;
 export const APP_BUILD = self.GLOWBAG_BUILD;
 
 export const CHANGELOG = [
+  { v: '2.21.0', d: '10.12.2026', items: [
+    'Аппарат: можно отметить, что сделала на самом деле — режим и цвет из выпадающих списков, несколько режимов за день',
+    'В плане вместо запланированного показывается сделанное, с точками выбранных цветов',
+    'Отметить можно и в день без аппарата по плану, и задним числом',
+    '9 декабря записан Air Shot на синем',
+  ] },
   { v: '2.20.1', d: '08.12.2026', items: [
     'Кнопка «цвета» у аппарата — шпаргалка по подсветке AGE-R в одно касание',
     'В шагах процедуры подсказан цвет для каждого режима',
@@ -399,7 +405,7 @@ export const REMINDER_DEFAULTS = { evening: '20:30', day: '12:00', off: [] };
 
 export function seedState() {
   return {
-    schema: 13,
+    schema: 14,
     device: { ...DEVICE_DEFAULTS },
     uv: null,
     uvPlace: null,
@@ -425,7 +431,7 @@ export function seedState() {
       activeName: 'Азелик',
     },
     log: {},
-    eveMode: {},
+    eveMode: {}, devLog: {},
     lastBackup: '',
     created: new Date().toISOString(),
   };

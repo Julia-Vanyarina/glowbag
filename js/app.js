@@ -176,16 +176,16 @@ function deviceCard() {
     <div class="dev-btns"><button class="btn small" data-act="dev-arrived">Пришёл!</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
   const nx = nextDeviceDay();
   if (pl.st === 'off') {
-    if (!isHome(today())) return '';
+    if (!isHome(today()) && !devLog(today()).length) return '';
     return `<div class="dev-card"><div class="dev-ico">${ICONS.device}</div>
       <div><div class="kicker">аппарат · сегодня</div><b>Без аппарата</b><span class="muted">${esc(pl.why || '')}${nx ? ` · дальше ${DOW[new Date(nx.d + 'T12:00').getDay()]}: ${modesTxt(nx.p.modes)}` : ''}</span></div>
-      <div class="dev-btns"><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
+      <div class="dev-btns"><button class="btn small outline" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : '+ отметить режим'}</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
   }
   const { n, steps } = slotProgress('device');
   return `<div class="dev-card on"><div class="dev-ico">${ICONS.device}</div>
     <div><div class="kicker">аппарат · утро${pl.phase === 'intro' ? ' · знакомство' : ''}</div><b>${modesTxt(pl.modes, pl)}${pl.optional ? ' · по желанию' : ''}</b>
       <span class="muted">${n === steps.length && n ? 'сделано ✦' : `${n} из ${steps.length} шагов`} · ${pl.trial ? 'проба Air Shot · по сухой коже, уровень 1' : pl.modes.includes('air') ? 'Air Shot первым, по сухой коже' : pl.phase === 'intro' ? 'уровень 1, 5–7 минут' : 'около 1 минуты на зону'}</span></div>
-    <div class="dev-btns"><button class="btn small" data-act="dev-open">к процедуре</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
+    <div class="dev-btns"><button class="btn small" data-act="dev-open">к процедуре</button><button class="btn small outline" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : 'что сделала'}</button><button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div></div>`;
 }
 // разбор состава: найденные активы + каждый ингредиент по ролям
 function inciHTML(r, { open = false } = {}) {
@@ -202,13 +202,13 @@ function inciHTML(r, { open = false } = {}) {
     <details class="inci-det" ${open ? 'open' : ''}><summary>весь состав по ролям · узнала ${r.known} из ${r.count}</summary><ol class="inci-list">${rows}</ol></details></div>`;
 }
 
-function airToday() { const pl = devicePlan(); return pl.st === 'on' && pl.modes.includes('air') && (state.log[today()]?.device || []).length > 0; }
+function airToday() { const t = today(), pl = devicePlan(); return devLog(t).some(x => x.m === 'air') || (pl.st === 'on' && pl.modes.includes('air') && (state.log[t]?.device || []).length > 0); }
 function deviceBanner() {
   const pl = devicePlan();
   const head = pl.st === 'on' ? `Сегодня: ${modesTxt(pl.modes, pl)}${pl.optional ? ' · по желанию' : ''}` : pl.st === 'wait' ? 'Аппарат ещё едет' : 'Сегодня без аппарата';
   const sub = pl.st === 'on' ? (pl.trial ? `первый Air Shot: по сухой коже, сначала 1 минута на подбородке, ждём 10 минут, потом лоб и нос 3 минуты на уровне 1; MC — по желанию${eveFor(today()).mode === 'A' ? ' · вечер переключи на «отдых»' : ' · вечер без Азелика ✓'}` : pl.modes.includes('air') ? 'Air Shot первым по сухой коже, потом мист и MC' : pl.phase === 'intro' ? 'знакомство · уровень 1 · 5–7 минут' : 'около 1 минуты на зону · медленно, без нажима') : pl.st === 'wait' ? 'шаги можно посмотреть заранее' : (pl.why || '');
   return `<div class="dev-banner ${pl.st}"><div><b>${head}</b><span>${esc(sub)}</span></div>
-    ${pl.st === 'wait' ? `<button class="btn small" data-act="dev-arrived">Пришёл!</button>` : ''}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div>`;
+    ${pl.st === 'wait' ? `<button class="btn small" data-act="dev-arrived">Пришёл!</button>` : `<button class="btn small" data-act="pl-dev" data-v="${today()}">${devLog(today()).length ? 'сделала: ' + devLogTxt(today()) : 'что сделала'}</button>`}<button class="btn small outline" data-act="dev-guide">инструкция</button><button class="btn small outline" data-act="led-guide">цвета</button></div>`;
 }
 function deviceModesNote() {
   const pl = devicePlan();
@@ -227,6 +227,30 @@ const LEDS = [
   ['cyan', '#7EE6F5', 'голубой', 'Pore Care', 'поры — с Air Shot или Booster; включается только через приложение', ''],
 ];
 const ledFor = m => LEDS.find(l => l[5] === m);
+// что реально сделала: state.devLog[d] = [{ m: 'air', c: 'blue' }, …] — режим и цвет можно менять
+const devLog = d => state.devLog?.[d] || [];
+const ledOf = c => LEDS.find(l => l[0] === c) || LEDS[0];
+const defLed = m => ledFor(m)?.[0] || 'red';
+const devDoneOn = d => devLog(d).length > 0 || (state.log[d]?.device || []).length > 0;
+const devLogTxt = d => devLog(d).map(x => DEV_MODES[x.m]?.name || x.m).join(' + ');
+const devDots = d => devLog(d).map(x => `<i class="dl-dot" style="background:${ledOf(x.c)[1]}"></i>`).join('');
+function setDevLog(d, rows) { state.devLog ||= {}; if (rows.length) state.devLog[d] = rows; else delete state.devLog[d]; save(); }
+function devLogHTML(d) {
+  const rows = devLog(d), pl = devicePlan(d, { preview: true });
+  const mOpts = sel => Object.entries(DEV_MODES).map(([k, m]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${m.name}</option>`).join('');
+  const cOpts = sel => LEDS.map(([k, , ru]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${ru}</option>`).join('');
+  return `<div class="dl-box">
+    <div class="dl-head"><b>Что сделала</b><small>режим и цвет — как выбрала в AGE-R</small></div>
+    ${rows.length ? rows.map((x, i) => `<div class="dl-row">
+      <label class="dl-sel"><small>режим</small><select data-dl="m" data-d="${d}" data-i="${i}">${mOpts(x.m)}</select></label>
+      <label class="dl-sel"><small>цвет</small><span class="dl-c"><i style="background:${ledOf(x.c)[1]}"></i><select data-dl="c" data-d="${d}" data-i="${i}">${cOpts(x.c)}</select></span></label>
+      <button class="dl-del" data-act="dl-del" data-d="${d}" data-v="${i}" aria-label="убрать">${ICONS.close}</button></div>`).join('')
+      : `<p class="muted dl-empty">Пока не отмечено${pl.st === 'on' ? ` · по плану ${modesTxt(pl.modes)}` : ''}</p>`}
+    <div class="row dl-btns">
+      ${!rows.length && pl.st === 'on' ? `<button class="btn small" data-act="dl-plan" data-v="${d}">как по плану</button>` : ''}
+      <button class="btn small outline" data-act="dl-add" data-v="${d}">+ режим</button>
+    </div></div>`;
+}
 function openLedGuide() {
   openSheet(`<div class="kicker">аппарат · подсветка</div><h2 class="pd-name" style="margin:4px 0 6px">Какой цвет выбрать</h2>
     <p class="muted" style="margin-bottom:12px">Цвет меняется в приложении AGE-R → Control и подходит к любому режиму.</p>
@@ -323,14 +347,15 @@ function planHTML() {
   const days = Array.from({ length: 17 }, (_, i) => addDays(t, i - 3));
   const D = dev();
   return `<div class="plan">
-    <p class="plan-hint">${ICONS.spark} Держи плашку и перетащи на другой день — план пересчитается. Нажми на вечер — переключишь ${esc(name)} ↔ отдых, на аппарат — выберешь день, на дату — дома ↔ офис.</p>
+    <p class="plan-hint">${ICONS.spark} Держи плашку и перетащи на другой день — план пересчитается. Нажми на вечер — переключишь ${esc(name)} ↔ отдых, на аппарат — отметишь режим и цвет или перенесёшь, на дату — дома ↔ офис.</p>
     ${days.map(d => {
       const dt = new Date(d + 'T12:00'), w = dt.getDay(), past = d < t;
       const e = eveFor(d), pl = devicePlan(d, { preview: !D.arrived });
-      const devDone = (state.log[d]?.device || []).length > 0;
+      const devDone = devDoneOn(d), logged = devLog(d).length > 0;
       const home = isHome(d), wdMoved = state.workDays?.[d];
-      const devChip = pl.st === 'on'
-        ? `<button class="pl-chip dev ${devDone ? 'done' : ''} ${pl.moved ? 'moved' : ''}" ${past ? '' : `data-pdrag="dev"`} data-d="${d}" data-act="pl-dev" data-v="${d}">${ICONS.device}<span>${modesTxt(pl.modes)}</span>${devDone ? ICONS.check : ''}</button>`
+      const devChip = pl.st === 'on' || logged
+        ? `<button class="pl-chip dev ${devDone ? 'done' : ''} ${pl.moved ? 'moved' : ''}" ${past || logged ? '' : `data-pdrag="dev"`} data-d="${d}" data-act="pl-dev" data-v="${d}">${ICONS.device}<span>${logged ? devLogTxt(d) : modesTxt(pl.modes)}</span>${logged ? `<em class="dl-dots">${devDots(d)}</em>` : ''}${devDone ? ICONS.check : ''}</button>`
+        : d <= t ? `<button class="pl-empty btn-empty ${home ? 'home' : ''}" data-act="pl-dev" data-v="${d}">${home ? 'без аппарата' : 'офис'} · <b>+ отметить</b></button>`
         : `<span class="pl-empty ${home ? 'home' : ''}">${home ? 'без аппарата' : 'офис'}</span>`;
       const sp = isSpicDay(d);
       const eveChip = sp
@@ -348,12 +373,15 @@ const MONTHS_GEN = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 
 function openDevMove(d) {
   const t = today(), pl = devicePlan(d, { preview: true });
   const opts = Array.from({ length: 10 }, (_, i) => addDays(t, i)).filter(x => x !== d);
-  openSheet(`<div class="kicker">аппарат · ${fmtDate(d)}</div><h2 class="pd-name" style="margin:4px 0 6px">${modesTxt(pl.modes)}</h2>
-    <p class="muted" style="margin-bottom:12px">Перенести на день — процедуры поменяются местами, если там уже что-то есть.</p>
+  const canMove = pl.st === 'on' && d >= t;
+  openSheet(`<div class="kicker">аппарат · ${fmtDate(d)}</div><h2 class="pd-name" style="margin:4px 0 6px">${devLog(d).length ? devLogTxt(d) : pl.st === 'on' ? modesTxt(pl.modes) : 'Без аппарата по плану'}</h2>
+    ${devLog(d).length && pl.st === 'on' && devLogTxt(d) !== modesTxt(pl.modes) ? `<p class="muted" style="margin-bottom:8px">по плану было: ${modesTxt(pl.modes)}</p>` : ''}
+    ${d <= t ? devLogHTML(d) : ''}
+    ${canMove ? `<p class="muted" style="margin:14px 0 12px">Перенести на день — процедуры поменяются местами, если там уже что-то есть.</p>
     <div class="pl-pick">${opts.map(x => { const w = new Date(x + 'T12:00').getDay(), o = devicePlan(x, { preview: true });
-      return `<button class="pl-opt ${isHome(x) ? '' : 'office'}" data-act="pl-move" data-d="${d}" data-v="${x}"><b>${DOW[w]}</b><span>${new Date(x + 'T12:00').getDate()} ${MONTHS_GEN[new Date(x + 'T12:00').getMonth()]}</span><small>${o.st === 'on' ? modesTxt(o.modes) : isHome(x) ? 'свободно' : 'офис'}</small></button>`; }).join('')}</div>
+      return `<button class="pl-opt ${isHome(x) ? '' : 'office'}" data-act="pl-move" data-d="${d}" data-v="${x}"><b>${DOW[w]}</b><span>${new Date(x + 'T12:00').getDate()} ${MONTHS_GEN[new Date(x + 'T12:00').getMonth()]}</span><small>${o.st === 'on' ? modesTxt(o.modes) : isHome(x) ? 'свободно' : 'офис'}</small></button>`; }).join('')}</div>` : ''}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
-      <button class="btn small outline" data-act="pl-skip" data-v="${d}">убрать в этот день</button>
+      ${pl.st === 'on' && d >= t ? `<button class="btn small outline" data-act="pl-skip" data-v="${d}">убрать в этот день</button>` : ''}
       ${pl.moved ? `<button class="btn small outline" data-act="pl-undo" data-v="${d}">как было по плану</button>` : ''}
     </div>
     <button class="btn" style="width:100%;margin-top:14px" data-act="close">Готово</button>`);
@@ -1617,9 +1645,15 @@ function migrate(s) {
     if (!has(/спрей|спрэй|spray bottle/i)) add({ name: 'Флакон-спрей 50–100 мл', brand: '', type: 'mist', status: 'wish', color: '#F1ECE4', note: 'Налить Anua Rice 70 — удобный мист под аппарат, встряхивать перед использованием' });
     s.schema = 13;
   }
+  if ((s.schema || 13) < 14) {
+    // журнал режимов: 9 декабря был Air Shot на синем (отчёт AGE-R), а не Booster
+    s.devLog ||= {};
+    if (!s.devLog['2026-12-09']) s.devLog['2026-12-09'] = [{ m: 'air', c: 'blue' }];
+    s.schema = 14;
+  }
   s.device = Object.assign({ ...DEVICE_DEFAULTS }, s.device || {});
   if (!s.fx || s.fx === 'fur') s.fx = 'script';
-  s.spend ||= []; s.empties ||= []; s.eveMode ||= {};
+  s.spend ||= []; s.empties ||= []; s.eveMode ||= {}; s.devLog ||= {};
   s.reminders = Object.assign({ ...REMINDER_DEFAULTS, off: [] }, s.reminders || {});
   for (const p of s.products) { if (!p.kit) p.kit = 'shelf'; if (p.kit === 'table' && !p.pos) p.kit = 'bag'; p.url ??= ''; p.inci ??= ''; p.rebuy ??= ''; p.spf ??= ''; }
   return s;
@@ -2158,6 +2192,9 @@ document.addEventListener('click', async e => {
     case 'pl-wd': toggleWorkDay(v); break;
     case 'pl-eve': { const e2 = eveFor(v); setEveMode(v, e2.mode === 'A' ? 'B' : 'A'); render(); toast(`${fmtDate(v)}: ${eveFor(v).mode === 'A' ? (state.profile.activeName || 'актив') : 'отдых'} · план обновлён`); break; }
     case 'pl-dev': openDevMove(v); break;
+    case 'dl-plan': setDevLog(v, devicePlan(v, { preview: true }).modes.map(m => ({ m, c: defLed(m) }))); openDevMove(v); render(); break;
+    case 'dl-add': { const r = devLog(v).slice(), used = new Set(r.map(x => x.m)); const m = Object.keys(DEV_MODES).find(k => !used.has(k)) || 'mc'; r.push({ m, c: defLed(m) }); setDevLog(v, r); openDevMove(v); render(); break; }
+    case 'dl-del': { const d = el.dataset.d, r = devLog(d).slice(); r.splice(+v, 1); setDevLog(d, r); openDevMove(d); render(); break; }
     case 'pl-move': closeSheet(); moveDevice(el.dataset.d, v); break;
     case 'pl-skip': setDeviceDay(v, []); save(); closeSheet(); render(); toast(`${fmtDate(v)} — без аппарата`); break;
     case 'pl-undo': delete dev().moves?.[v]; save(); closeSheet(); render(); toast('Вернула как по плану'); break;
@@ -2271,6 +2308,10 @@ document.addEventListener('change', async e => {
   if (t.id === 'restore' && t.files[0]) doRestore(t.files[0]);
   if (t.hasAttribute?.('data-photo-diary') && t.files[0]) { await addDiaryPhoto(t.files[0]); t.value = ''; }
   if (t.dataset.cmp === 'a' || t.dataset.cmp === 'b') { ui[t.dataset.cmp === 'a' ? 'cmpA' : 'cmpB'] = t.value; render(); }
+  if (t.dataset.dl) {
+    const d = t.dataset.d, r = devLog(d).map(x => ({ ...x })), x = r[+t.dataset.i];
+    if (x) { if (t.dataset.dl === 'm') { const was = x.m; x.m = t.value; if (x.c === defLed(was)) x.c = defLed(x.m); } else x.c = t.value; setDevLog(d, r); openDevMove(d); render(); }
+  }
 });
 
 $('#scrim').addEventListener('click', closeSheet);
