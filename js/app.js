@@ -1660,6 +1660,61 @@ function migrate(s) {
     if (!s.devLog['2026-12-09']) s.devLog['2026-12-09'] = [{ m: 'air', c: 'blue' }];
     s.schema = 14;
   }
+  if ((s.schema || 14) < 15) {
+    // пришли: патчи Celimax, мист Innisfree, VT PDRN, Arencia; появилась пудра Aravia
+    const find = re => s.products.find(p => re.test(`${p.brand} ${p.name}`) && p.status !== 'gone');
+    const add = (re, p) => {
+      const ex = find(re);
+      if (ex) { if (['wish', 'order'].includes(ex.status)) ex.status = 'use'; return ex.id; }
+      const n = Object.assign({ id: uid(), cat: 'face', actives: [], kit: 'shelf', color: '', photo: '', opened: '', pao: '', price: '', volume: '', url: '', inci: '', note: '', rebuy: '', spf: '', uses: '', fav: false, rating: 0, status: 'use' }, p);
+      s.products.push(n); return n.id;
+    };
+    const patch = add(/celimax.*(txa|patch|патч)/i, { name: 'TXA Brightening Eye Patch', brand: 'celimax', type: 'patch', color: '#F1ECE4', volume: '60 шт',
+      actives: ['niacinamide', 'tranexamic', 'peptides', 'ceramides', 'centella', 'hyaluronic', 'betaglucan'],
+      inci: 'Water, Glycerin, Acrylates Copolymer, Niacinamide, Chondrus Crispus, Propanediol, Caffeine, Tranexamic Acid, 1,2-Hexanediol, Ceratonia Siliqua (Carob) Gum, Hydroxyacetophenone, Xanthan Gum, Cellulose Gum, Potassium Chloride, Sucrose, Betaine, Centella Asiatica Extract, Ficus Carica (Fig) Fruit Extract, Sodium Hyaluronate, Beta-Glucan, Ceramide NP, Acetyl Tetrapeptide-5',
+      note: 'Каждое утро на 20–30 минут, пока собираюсь. Кофеин — отёки, транексам и ниацинамид — синева. Состав неполный — сверить с коробкой' });
+    const mist = add(/innisfree.*(ceramide|green tea|мист|mist)/i, { name: 'Green Tea Ceramide Mist', brand: 'innisfree', type: 'mist', kit: 'bag', color: '#BFE0B4', volume: '90 мл', price: 1197,
+      actives: ['ceramides', 'greentea', 'ectoin', 'panthenol', 'hyaluronic', 'niacinamide'],
+      note: 'Молочный мист: основа под Booster / MC / Derma (2–3 слоя) и днём на сухие щёки, можно поверх макияжа' });
+    const vt = add(/\bvt\b.*(pdrn|пдрн|exosome)/i, { name: 'PDRN Cica Exosome 31', brand: 'VT', type: 'serum', color: '#BDE7E0', volume: '30 мл', price: 1647,
+      actives: ['pdrn', 'centella', 'ceramides', 'peptides', 'copper'],
+      note: 'После аппарата и в вечера отдыха. Не в один слой с Азеликом (медный пептид)' });
+    const aravia = add(/(aravia|аравия).*(enzyme|энзим)|enzyme powder/i, { name: 'Soft Enzyme Powder', brand: 'Aravia Laboratories', type: 'cleanser', color: '#DCE6F7', price: 724,
+      actives: ['enzyme'],
+      note: 'Энзимная пудра с овсом, 1–2 раза в неделю вместо умывалки, в вечер отдыха. Не в день Air Shot, не перед Азеликом и не сразу перед аппаратом' });
+    // Holy Hyssop решила не покупать — убрать из «хочу»
+    s.products = s.products.filter(p => !(/holy hyssop/i.test(p.name) && p.status === 'wish'));
+    const arencia = find(/deep water surge/i);
+    if (arencia && ['wish', 'order'].includes(arencia.status)) arencia.status = 'use';
+    const jelly = s.products.find(p => /jelly/i.test(p.name) && /althea/i.test(p.brand) && p.status !== 'gone');
+    const jellyId = jelly?.id;
+    if (jelly) { jelly.status = 'gone'; jelly.goneDate = '2026-12-09'; jelly.goneReason = 'other'; jelly.kit = 'shelf'; jelly.pos = null; jelly.fav = false; jelly.rebuy = 'no'; }
+    const S = (product, text, note = '') => ({ id: uid(), product, text, note });
+    const has = (arr, id) => arr.some(st => st.product === id);
+    const after = (arr, pred, st) => { const i = arr.findIndex(pred); arr.splice(i < 0 ? arr.length : i + 1, 0, st); };
+    for (const set of [s.routines, s.altRoutines || {}]) {
+      // утро: патчи после тонера, до крема для глаз
+      if (set.morning && !has(set.morning, patch)) {
+        const i = set.morning.findIndex(st => /глаз/i.test(st.text));
+        set.morning.splice(i < 0 ? set.morning.length : i, 0, S(patch, 'Патчи под глаза на 20–30 минут', 'Пока собираешься; снять, остатки вбить, потом крем для глаз'));
+      }
+      // днём: мист Innisfree
+      if (set.day && !has(set.day, mist)) set.day.unshift(S(mist, 'Мист Innisfree на сухие щёки', 'Можно поверх макияжа, сколько нужно за день'));
+      // аппарат: основа — Innisfree, после — VT
+      if (set.device) {
+        const base = set.device.find(st => (jellyId && st.product === jellyId) || /^Основа/.test(st.text));
+        if (base) { base.product = mist; base.text = 'Основа: мист Innisfree 2–3 щедрых слоя, лицо влажное'; base.note = 'Или Arencia Deep Water Surge. Для Air Shot — ничего, только сухая кожа'; }
+        if (!has(set.device, vt)) after(set.device, st => st.kind === 'modes', S(vt, 'Сыворотка VT PDRN', 'Сразу после аппарата, пока кожа всё впитывает'));
+        set.device.forEach(st => { if (st.text === 'Вбить остатки миста') st.text = 'Вбить остатки основы'; });
+      }
+      // вечер отдыха: VT после тонера
+      if (set.eveB && !has(set.eveB, vt)) after(set.eveB, st => st.product === 'anua' || /тонер|anua/i.test(st.text), S(vt, 'Сыворотка VT PDRN', 'Только в вечер без Азелика'));
+      // раз в неделю: пудра Aravia
+      if (set.weekly && !has(set.weekly, aravia)) set.weekly.push(S(aravia, 'Энзимная пудра Aravia вместо умывалки', '1–2 раза в неделю, в вечер отдыха. Не в день Air Shot и не перед Азеликом'));
+      for (const k of Object.keys(set)) (set[k] || []).forEach(st => { if (jellyId && st.product === jellyId) st.product = ''; });
+    }
+    s.schema = 15;
+  }
   s.device = Object.assign({ ...DEVICE_DEFAULTS }, s.device || {});
   if (!s.fx || s.fx === 'fur') s.fx = 'script';
   s.spend ||= []; s.empties ||= []; s.eveMode ||= {}; s.devLog ||= {};

@@ -4,6 +4,12 @@ export const APP_VERSION = self.GLOWBAG_VERSION;
 export const APP_BUILD = self.GLOWBAG_BUILD;
 
 export const CHANGELOG = [
+  { v: '2.22.0', d: '13.12.2026', items: [
+    'Новые средства: патчи Celimax TXA, мист Innisfree Green Tea Ceramide, сыворотка VT PDRN Cica Exosome 31, энзимная пудра Aravia',
+    'Arencia Deep Water Surge — теперь «использую»; желейный мист — выброшен',
+    'Схема: патчи каждое утро, Innisfree — основа под аппарат и мист днём, VT PDRN — после аппарата и в вечер отдыха, пудра Aravia — раз в неделю',
+    'Новый тип средства — «Патчи»',
+  ] },
   { v: '2.21.1', d: '12.12.2026', items: [
     'Аппарат: кнопки «пропустить» и «перенести» прямо на карточке, как переключатель вечера',
     'Пропущенный день можно вернуть одной кнопкой',
@@ -213,7 +219,7 @@ export const TYPES = {
   face: [
     ['cleanser', 'Умывалка', 'pump'], ['toner', 'Тонер / тоник', 'bottle'], ['mist', 'Мист', 'spray'],
     ['serum', 'Сыворотка', 'dropper'], ['treatment', 'Лечебное средство', 'tube'], ['cream', 'Крем', 'jar'],
-    ['eye', 'Крем для глаз', 'tube'], ['spf', 'SPF', 'tube'], ['mask', 'Маска', 'jar'],
+    ['eye', 'Крем для глаз', 'tube'], ['patch', 'Патчи', 'jar'], ['spf', 'SPF', 'tube'], ['mask', 'Маска', 'jar'],
     ['exfoliant', 'Пилинг / спикулы', 'dropper'], ['stick', 'Стик / бальзам', 'stick'], ['lip', 'Уход для губ', 'stick'], ['device', 'Аппарат', 'device'],
   ],
   makeup: [
@@ -409,7 +415,7 @@ export const REMINDER_DEFAULTS = { evening: '20:30', day: '12:00', off: [] };
 
 export function seedState() {
   return {
-    schema: 14,
+    schema: 15,
     device: { ...DEVICE_DEFAULTS },
     uv: null,
     uvPlace: null,
