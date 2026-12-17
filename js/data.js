@@ -4,6 +4,16 @@ export const APP_VERSION = self.GLOWBAG_VERSION;
 export const APP_BUILD = self.GLOWBAG_BUILD;
 
 export const CHANGELOG = [
+  { v: '2.23.0', d: '15.12.2026', items: [
+    '«Неделя ухода» во вкладке «план»: что утром, какой аппарат, что на ночь — по дням',
+    'Порядок ввода: 17.12 Азелик каждый вечер, 23.12 спикулы по средам',
+    'Признаки перегрузки барьера и что делать',
+    'Пудра Aravia — на паузе; Азелик теперь на лоб, нос и шершавые места',
+  ] },
+  { v: '2.22.1', d: '15.12.2026', items: [
+    'Календарь: жёлтая звёздочка в дни, когда был аппарат',
+    'В окне дня — карточка аппарата: что сделала, каким цветом, можно отметить задним числом',
+  ] },
   { v: '2.22.0', d: '13.12.2026', items: [
     'Новые средства: патчи Celimax TXA, мист Innisfree Green Tea Ceramide, сыворотка VT PDRN Cica Exosome 31, энзимная пудра Aravia',
     'Arencia Deep Water Surge — теперь «использую»; желейный мист — выброшен',
@@ -415,7 +425,7 @@ export const REMINDER_DEFAULTS = { evening: '20:30', day: '12:00', off: [] };
 
 export function seedState() {
   return {
-    schema: 15,
+    schema: 16,
     device: { ...DEVICE_DEFAULTS },
     uv: null,
     uvPlace: null,

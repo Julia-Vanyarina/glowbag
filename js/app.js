@@ -356,6 +356,7 @@ function planHTML() {
   const days = Array.from({ length: 17 }, (_, i) => addDays(t, i - 3));
   const D = dev();
   return `<div class="plan">
+    <button class="wk-open" data-act="week-guide">${ICONS.routine}<span><b>Неделя ухода</b><small>${careStage() >= 0 ? 'сейчас: ' + CARE_STAGES[careStage()][1].toLowerCase() : 'с 17 декабря — Азелик каждый вечер'}</small></span>›</button>
     <p class="plan-hint">${ICONS.spark} Держи плашку и перетащи на другой день — план пересчитается. Нажми на вечер — переключишь ${esc(name)} ↔ отдых, на аппарат — отметишь режим и цвет или перенесёшь, на дату — дома ↔ офис.</p>
     ${days.map(d => {
       const dt = new Date(d + 'T12:00'), w = dt.getDay(), past = d < t;
@@ -590,12 +591,56 @@ function usageOf(p, map = stepProductMap()) {
 }
 
 // ═════════ НАПОМИНАНИЯ НА ГЛАВНОЙ ═════════
+// ═════════ НЕДЕЛЯ УХОДА (с 17.12) ═════════
+const WEEK_CARE = [
+  ['Пн', '', '—', 'Азелик → 345 / 147'],
+  ['Вт', '', 'Booster + MC · Arencia или мист → VT', 'Азелик → крем'],
+  ['Ср', '', '—', 'Спикулы → 147, без Азелика'],
+  ['Чт', 'без кислот', 'Derma Shot + MC · мист → VT', 'Азелик, если кожа спокойная, иначе отдых'],
+  ['Пт', '', '—', 'Азелик → 345 / 147'],
+  ['Сб', '', 'Air Shot по сухой коже → мист → VT', 'Азелик → крем'],
+  ['Вс', '', 'Mask с тканевой маской', 'Азелик → крем'],
+];
+const CARE_STAGES = [
+  ['2026-12-17', 'Азелик каждый вечер', 'Остальное как было. Это главное изменение — смотри, как кожа его держит.'],
+  ['2026-12-23', 'Спикулы по средам', 'Вечером вместо Азелика. Утро после — без кислот.'],
+];
+function careStage(d = today()) { let i = -1; CARE_STAGES.forEach((s, k) => { if (d >= s[0]) i = k; }); return i; }
+function openWeekGuide() {
+  const t = today(), cur = careStage(t), wd = (new Date(t + 'T12:00').getDay() + 6) % 7;
+  openSheet(`<div class="kicker">схема ухода</div><h2 class="pd-name" style="margin:4px 0 6px">Неделя ухода</h2>
+    <p class="muted" style="margin-bottom:12px">Каждое утро: умывание → Dokdo → Anua → патчи Celimax 20–30 мин → крем для глаз. В сухие дни после Anua — Arencia.</p>
+    <div class="wk-list">${WEEK_CARE.map(([d, m, dv, n], i) => `<div class="wk-day ${i === wd ? 'now' : ''}">
+      <b class="wk-d">${d}</b>
+      <div class="wk-rows">
+        ${m ? (() => { const st = /COSRX/.test(m) ? (i === 0 ? 2 : 3) : -1, later = st >= 0 && cur < st;
+          return `<div class="${later ? 'later' : ''}"><i>утро</i><span>${esc(m)}</span>${later ? ` <em>с ${fmtDate(CARE_STAGES[st][0]).replace(/ \S+$/, m => m)}</em>` : ''}</div>`; })() : ''}
+        ${dv !== '—' ? `<div><i>аппарат</i><span>${esc(dv)}</span></div>` : ''}
+        <div class="${/Спикулы/.test(n) && t < CARE_STAGES[1][0] ? 'later' : ''}"><i>ночь</i><span>${esc(n)}</span>${/Спикулы/.test(n) && t < CARE_STAGES[1][0] ? ` <em>с ${fmtDate(CARE_STAGES[1][0])}</em>` : ''}</div>
+      </div></div>`).join('')}</div>
+    <div class="dev-sec"><h3>Кремы и сыворотки</h3><ul>
+      <li><b>345</b> — лоб и Т-зона, <b>147</b> — щёки. Madeca — доиспользовать в вечер спикул.</li>
+      <li><b>VT PDRN</b> — сразу после аппарата. Не под Азелик.</li>
+      <li><b>Arencia</b> — основа под Booster / MC / Derma (по очереди с мистом) и утром в сухие дни.</li>
+      <li><b>Азелик</b> — лоб, нос, шершавые места на щеках. В день аппарата — через 3–4 часа; если кожа липкая, протереть эти зоны водой.</li>
+      <li>Чёрные точки: Азелик на нос каждый вечер + Air Shot по субботам. <b>Не выдавливать.</b></li>
+      <li>В один день <b>не совмещать</b> спикулы и Air Shot.</li></ul></div>
+    <div class="dev-sec"><h3>Порядок ввода</h3><div class="stg">${CARE_STAGES.map(([d, h, x], i) => `<div class="stg-i ${i < cur ? 'done' : i === cur ? 'now' : ''}"><span>${fmtDate(d)}</span><b>${h}</b><small>${x}</small></div>`).join('')}</div></div>
+    <div class="dev-sec warn"><h3>Признаки, что барьеру плохо</h3><ul>
+      <li>щиплет от воды, тонера или обычного крема</li><li>стянуто, но блестит</li><li>шелушение, краснота дольше часа</li><li>новые мелкие бугорки, особенно на щеках</li></ul>
+      <p><b>Если есть хоть один:</b> спикулы и Air Shot — пауза; Азелик — через вечер; только умывание, Anua, Arencia, VT, 147. Через неделю возвращать по одному.</p></div>
+    <button class="btn" style="width:100%;margin-top:14px" data-act="close">Готово</button>`);
+}
+
 function homeNotes() {
   const t = today(), out = [], D = dev();
   const dis = k => state.dismissed?.[k];
   // смена рутины Medicube
   if (D.arrived && t >= addDays(D.mainFrom, -3) && t <= addDays(D.mainFrom, 1))
     out.push({ k: 'medicube-' + D.mainFrom, ico: ICONS.device, title: `${fmtDate(D.mainFrom)} — переключи рутину в Medicube`, text: 'Custom Care → My Personal Routine: вт Booster + MC · чт Derma Shot + MC · сб Air Shot · вс Mask.' });
+  // этапы ухода
+  { const i = careStage(t); if (i >= 0 && daysBetween(CARE_STAGES[i][0], t) <= 2)
+    out.push({ k: 'stage-' + CARE_STAGES[i][0], ico: ICONS.spark, title: `С ${fmtDate(CARE_STAGES[i][0])}: ${CARE_STAGES[i][1]}`, text: CARE_STAGES[i][2], act: 'week-guide', btn: 'неделя' }); }
   // спикулы сегодня
   if (isSpicDay(t)) out.push({ k: 'spic-' + t, ico: ICONS.spark, title: 'Сегодня вечером спикулы', text: `Вместо ${state.profile.activeName || 'актива'}а. Аппарат сегодня не делаем, утром — мягкий уход и SPF.` });
   else if (t < spic().from && daysBetween(t, spic().from) <= 2) out.push({ k: 'spic-soon', ico: ICONS.spark, title: `${fmtDate(spic().from)} возвращаются спикулы`, text: 'Раз в неделю, вечером вместо Азелика. День можно перетащить во вкладке «план».' });
@@ -1715,6 +1760,19 @@ function migrate(s) {
     }
     s.schema = 15;
   }
+  if ((s.schema || 15) < 16) {
+    // неделя ухода: пудра Aravia — убрать, Азелик — лоб, нос и текстура
+    const aravia = s.products.find(p => /enzyme powder/i.test(p.name));
+    if (aravia && aravia.status === 'use') aravia.status = 'pause';
+    const S = (product, text, note = '') => ({ id: uid(), product, text, note });
+    for (const set of [s.routines, s.altRoutines || {}]) {
+      if (set.weekly) {
+        set.weekly = set.weekly.filter(st => !(aravia && st.product === aravia.id));
+      }
+      (set.eveA || []).forEach(st => { if (st.product === 'azelik' || /^Тонким слоем на лоб/.test(st.text)) { st.text = 'Тонким слоем: лоб, нос, шершавые места на щеках'; st.note = 'В день аппарата — через 3–4 часа; если кожа липкая, протереть эти зоны водой'; } });
+    }
+    s.schema = 16;
+  }
   s.device = Object.assign({ ...DEVICE_DEFAULTS }, s.device || {});
   if (!s.fx || s.fx === 'fur') s.fx = 'script';
   s.spend ||= []; s.empties ||= []; s.eveMode ||= {}; s.devLog ||= {};
@@ -1772,6 +1830,7 @@ function streakBadge() {
   return `<div class="streak-badge">${plateSVG()}<span>${ICONS.flame}</span><b>${cur}</b><small>${plural(cur, 'день', 'дня', 'дней')}<br>подряд</small></div>`;
 }
 
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
 function calendarHTML() {
   const t = today();
   const ym = ui.calMonth || t.slice(0, 7); ui.calMonth = ym;
@@ -1790,7 +1849,7 @@ function calendarHTML() {
     if (info.level >= 2) careN++;
     const planned = future && plannedMode(d) === 'A';
     cells.push(`<button class="cal-cell l${future ? 'f' : info.level} ${isSkip(d) ? 'skip' : ''} ${d === t ? 'is-today' : ''}" ${future ? 'disabled' : `data-act="day" data-v="${d}"`} aria-label="${fmtDate(d)}">
-      <span>${i}</span>${info.active ? '<i class="dot"></i>' : planned ? '<i class="dot plan"></i>' : ''}</button>`);
+      <span>${i}</span>${info.active ? '<i class="dot"></i>' : planned ? '<i class="dot plan"></i>' : ''}${!future && devDoneOn(d) ? `<i class="dev-star" title="аппарат">${STAR}</i>` : ''}</button>`);
   }
   return `
     <div class="cal-stats">
@@ -1812,7 +1871,7 @@ function calendarHTML() {
     </div>
     <div class="cal-legend">
       <span><i class="lg l0"></i>ничего</span><span><i class="lg l1"></i>чуть-чуть</span><span><i class="lg l2"></i>утро или вечер</span><span><i class="lg l3"></i>утро и вечер</span><span><i class="lg skip"></i>пауза</span>
-      <span><i class="lg dotlg"></i>${esc(state.profile.activeName || 'актив')}</span><span><i class="lg dotlg plan"></i>по плану</span>
+      <span><i class="lg dotlg"></i>${esc(state.profile.activeName || 'актив')}</span><span><i class="lg dotlg plan"></i>по плану</span><span><i class="lg dev-star">${STAR}</i>аппарат</span>
     </div>`;
 }
 
@@ -1822,6 +1881,7 @@ function openDay(d) {
   openSheet(`<div class="kicker">${d === today() ? 'сегодня' : 'было'}</div>
     <h2 class="pd-name" style="margin:4px 0 10px">${new Date(d + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
     <button class="day-skip ${isSkip(d) ? 'on' : ''}" data-act="skip" data-v="${d}">${ICONS.moon}<span><b>${isSkip(d) ? 'День без ухода · пауза' : 'Отметить день без ухода'}</b><small>${isSkip(d) ? 'серия не прервётся · нажми, чтобы вернуть обычный день' : 'серия не прервётся, Азелик и аппарат сдвинутся'}</small></span></button>
+    <button class="day-dev ${devDoneOn(d) ? 'on' : ''}" data-act="pl-dev" data-v="${d}"><i class="dev-star">${STAR}</i><span><b>${devLog(d).length ? 'Аппарат: ' + devLogTxt(d) : devDoneOn(d) ? 'Аппарат был' : 'Отметить аппарат'}</b><small>${devLog(d).length ? devLog(d).map(x => ledOf(x.c)[2]).join(', ') : 'режим и цвет'}</small></span></button>
     <div class="kicker" style="margin-bottom:6px">какой был вечер</div>
     ${eveSwitch(d, 'dmode')}
     ${ROUTINE_SLOTS.filter(s => !s.id.startsWith('eve') || s.id === eve.slot).map(s => {
@@ -2265,6 +2325,7 @@ document.addEventListener('click', async e => {
     case 'pl-undo': delete dev().moves?.[v]; if (dev().skipped) delete dev().skipped[v]; save(); closeSheet(); render(); toast('Вернула как по плану'); break;
     case 'pl-reset': dev().moves = {}; dev().skipped = {}; save(); render(); toast('Аппарат — снова по плану'); break;
     case 'dev-guide': openDeviceGuide(); break;
+    case 'week-guide': openWeekGuide(); break;
     case 'led-guide': openLedGuide(); break;
     case 'dev-open': ui.tab = 'routine'; ui.rview = 'today'; ui.slot = 'device'; closeSheet(); render(); scrollTo(0, 0); requestAnimationFrame(() => $('.slot.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); break;
     case 'dev-arrived': dev().arrived = today(); state.products.filter(p => p.type === 'device' && !p.opened).forEach(p => p.opened = today()); save(); if (sheetOpen()) openDeviceGuide(); render(); { const pl = devicePlan(); toast(pl.st === 'on' ? `Ура! Сегодня: ${modesTxt(pl.modes)}` : 'Ура! План режимов включён ✦'); } break;
